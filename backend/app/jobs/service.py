@@ -148,12 +148,17 @@ def run_job(
                 cancel_state["cancelled"] = True
             return bool(job.cancel_requested)
 
+        extra = {}
+        if spec.stdin is not None:
+            extra["stdin"] = spec.stdin(job)
+
         try:
             result = runner.run(
                 spec.argv(job),
                 timeout=job.timeout_seconds,
                 on_line=lambda stream, message: _log(session, job, stream, message),
                 should_cancel=should_cancel,
+                **extra,
             )
         except (TimeoutError, CommandTimeout):
             job.status = ScanStatus.failed
