@@ -69,6 +69,16 @@ NUCLEI_OUTPUT = """{"template-id": "CVE-2021-0001", "matcher-name": "m1", "info"
 {"template-id": "tech", "matcher-name": "m2", "info": {"name": "Tech", "severity": "info"}, "host": "https://evil.test", "matched-at": "https://evil.test/"}
 """
 
+KATANA_OUTPUT = """https://a.lab.test/
+https://a.lab.test/admin
+https://evil.test/x
+"""
+
+FFUF_OUTPUT = """https://a.lab.test/admin [Status: 200, Size: 12, Words: 1, Lines: 1, Duration: 1ms]
+https://a.lab.test/.git/config [Status: 403, Size: 9, Words: 1, Lines: 1, Duration: 1ms]
+https://evil.test/secret [Status: 200, Size: 5, Words: 1, Lines: 1, Duration: 1ms]
+"""
+
 
 class FixtureRunner:
     def __init__(self, output):
@@ -187,6 +197,42 @@ class ScannerTest(unittest.TestCase):
         findings = self._findings()
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0].status, FindingStatus.reopened)
+
+    def test_katana_writes_in_scope_urls_with_rate_limit(self):
+        result, runner = self._run("katana", "a.lab.test", KATANA_OUTPUT)
+        self.assertTrue(runner.called)
+        self.assertEqual(
+            runner.argv, ["katana", "-silent", "-u", "https://a.lab.test", "-rl", "50"]
+        )
+        self.assertEqual(
+            self._assets(AssetKind.url),
+            ["https://a.lab.test/", "https://a.lab.test/admin"],
+        )
+        self.assertEqual(result.status.value, "completed")
+
+    def test_ffuf_writes_hidden_paths_with_rate_limit(self):
+        result, runner = self._run("ffuf", "a.lab.test", FFUF_OUTPUT)
+        self.assertTrue(runner.called)
+        self.assertEqual(
+            runner.argv,
+            [
+                "ffuf",
+                "-s",
+                "-u",
+                "https://a.lab.test/FUZZ",
+                "-w",
+                "/usr/share/seclists/Discovery/Web-Content/common.txt",
+                "-rate",
+                "50",
+                "-mc",
+                "200,204,301,302,401,403",
+            ],
+        )
+        self.assertEqual(
+            self._assets(AssetKind.url),
+            ["https://a.lab.test/.git/config", "https://a.lab.test/admin"],
+        )
+        self.assertEqual(result.status.value, "completed")
 
     def test_deny_wins_over_wildcard(self):
         self._run("subfinder", "example.test", "prod.lab.test\n")
