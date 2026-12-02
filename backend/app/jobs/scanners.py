@@ -16,6 +16,7 @@ from app.findings_store import make_fingerprint, upsert_finding
 from app.models import Asset, AssetKind, Job, Severity, utcnow
 from app.scope import OutOfScope
 from app.scope_store import policy_from_session
+from app.secrets_store import store_secret
 
 
 def _upsert_asset(session: Session, kind: AssetKind, value: str) -> Asset:
@@ -405,6 +406,81 @@ def _wpscan_parse(session: Session, job: Job, output: str) -> None:
     session.commit()
 
 
+
+def _gitleaks_parse(session: Session, job: Job, output: str) -> None:
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        data = []
+        for line in output.splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    data.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+    if isinstance(data, dict):
+        data = [data]
+    for item in data:
+        raw = str(item.get("Secret") or "")
+        if not raw:
+            continue
+        service = str(item.get("RuleID") or item.get("Description") or "gitleaks")
+        file_name = str(item.get("File") or "")
+        line_no = item.get("StartLine") or ""
+        location = f"{file_name}:{line_no}".strip(":")
+        store_secret(session, raw=raw, service=service, location=location or None)
+    session.commit()
+
+
+def _gitleaks_argv(job: Job) -> list[str]:
+    path = job.params.get("path") or job.target
+    return [
+        "gitleaks",
+        "detect",
+        "--source",
+        path,
+        "--report-format",
+        "json",
+        "--report-path",
+        "/dev/stdout",
+        "--no-banner",
+    ]
+
+
+def _trufflehog_parse(session: Session, job: Job, output: str) -> None:
+    for line in output.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        raw = str(item.get("Raw") or "")
+        if not raw:
+            continue
+        service = str(item.get("DetectorName") or "trufflehog")
+        metadata = ((item.get("SourceMetadata") or {}).get("Data") or {}).get(
+            "Filesystem"
+        ) or {}
+        location = metadata.get("file")
+        store_secret(session, raw=raw, service=service, location=location)
+    session.commit()
+
+
+def _trufflehog_argv(job: Job) -> list[str]:
+    path = job.params.get("path") or job.target
+    return [
+        "trufflehog",
+        "filesystem",
+        path,
+        "--json",
+        "--no-verification",
+        "--no-update",
+    ]
+
+
 def default_tools() -> dict[str, ToolSpec]:
     return {
         "subfinder": ToolSpec(
@@ -460,5 +536,19 @@ def default_tools() -> dict[str, ToolSpec]:
             argv=_wpscan_argv,
             parse=_wpscan_parse,
             precondition=_require_wordpress,
+        ),
+        "gitleaks": ToolSpec(
+            name="gitleaks",
+            argv=_gitleaks_argv,
+            parse=_gitleaks_parse,
+            requires_scope=False,
+            redact_logs=True,
+        ),
+        "trufflehog": ToolSpec(
+            name="trufflehog",
+            argv=_trufflehog_argv,
+            parse=_trufflehog_parse,
+            requires_scope=False,
+            redact_logs=True,
         ),
     }

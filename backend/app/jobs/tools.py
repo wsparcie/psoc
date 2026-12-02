@@ -24,6 +24,8 @@ class ToolSpec:
     parse: Callable[[Session, Job, str], None] | None = None
     stdin: Callable[[Job], str] | None = None
     precondition: Callable[[Session, Job], None] | None = None
+    requires_scope: bool = True
+    redact_logs: bool = False
 
 
 def default_tools() -> dict[str, ToolSpec]:
