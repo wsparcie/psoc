@@ -55,7 +55,13 @@ class GiteaVCS:
         try:
             return self._transport(request)
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:500] if exc.fp else str(exc)
+            try:
+                body = exc.read()
+            except Exception:
+                body = b""
+            if isinstance(body, bytes):
+                body = body.decode("utf-8", "replace")
+            detail = body[:500] if body else str(exc)
             raise GiteaError(
                 f"Gitea API {method} {url} -> {exc.code}: {detail}"
             ) from exc

@@ -22,10 +22,19 @@ class FakeTransport:
 
 
 class RaisingTransport:
+    """``HTTPError.read()`` returns ``bytes`` on some Python builds and an
+    already-decoded ``str`` on others (depends on whether ``fp`` gets a
+    BytesIO substituted); the error handler must accept either."""
+
+    def __init__(self, read_returns: bytes | str = b"patch does not apply to main"):
+        self.read_returns = read_returns
+
     def __call__(self, request: urllib.request.Request) -> dict:
-        raise urllib.error.HTTPError(
+        error = urllib.error.HTTPError(
             request.full_url, 422, "patch does not apply", {}, None
         )
+        error.read = lambda: self.read_returns
+        raise error
 
 
 class GiteaVCSTest(unittest.TestCase):
@@ -78,11 +87,21 @@ class GiteaVCSTest(unittest.TestCase):
             self.assertEqual(request.headers["Authorization"], "token tok-123")
 
     def test_patch_apply_failure_raises_and_never_opens_a_pr(self):
-        transport = RaisingTransport()
+        transport = RaisingTransport(read_returns=b"patch does not apply to main")
         vcs = self._vcs(transport)
 
-        with self.assertRaises(GiteaError):
+        with self.assertRaises(GiteaError) as context:
             vcs.open_pull_request(branch="remediation/x", title="Fix", patch="bad diff")
+        self.assertIn("patch does not apply to main", str(context.exception))
+
+    def test_patch_apply_failure_with_a_str_body_still_raises_cleanly(self):
+        """Some Python builds hand HTTPError.read() back as str, not bytes."""
+        transport = RaisingTransport(read_returns="patch does not apply (str body)")
+        vcs = self._vcs(transport)
+
+        with self.assertRaises(GiteaError) as context:
+            vcs.open_pull_request(branch="remediation/x", title="Fix", patch="bad diff")
+        self.assertIn("patch does not apply (str body)", str(context.exception))
 
     def test_from_env(self):
         import os
