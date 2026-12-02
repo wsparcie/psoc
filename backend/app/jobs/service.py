@@ -27,6 +27,13 @@ def _log(session: Session, job: Job, stream: str, message: str) -> None:
     session.commit()
 
 
+def _log_via_factory(session_factory, job_id: int, stream: str, message: str) -> None:
+    """Write a log line from its own session (safe to call from reader threads)."""
+    with session_factory() as session:
+        session.add(JobLog(job_id=job_id, stream=stream, message=message))
+        session.commit()
+
+
 def enqueue(
     session: Session,
     *,
@@ -192,7 +199,11 @@ def run_job(
                 on_line=(
                     (lambda stream, message: None)
                     if spec.redact_logs
-                    else (lambda stream, message: _log(session, job, stream, message))
+                    else (
+                        lambda stream, message: _log_via_factory(
+                            session_factory, job.id, stream, message
+                        )
+                    )
                 ),
                 should_cancel=should_cancel,
                 **extra,

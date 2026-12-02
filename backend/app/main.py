@@ -5,6 +5,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import db
 from app.agents.api import router as agents_router
+from app.agents.vcs import GiteaVCS
 from app.auth import build_router
 from app.config import Settings
 from app.cve.api import router as cve_router
@@ -22,13 +23,16 @@ from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddle
 from app.soc.api import detection_router, risk_router, router as alerts_router
 
 
+_UNSET = object()
+
+
 def create_app(
     settings: Settings | None = None,
     db_factory=None,
     tools=None,
     llm=None,
     verifier_executor=None,
-    remediation_vcs=None,
+    remediation_vcs=_UNSET,
     intel_fetcher=None,
     password_cracker=None,
 ) -> FastAPI:
@@ -51,6 +55,8 @@ def create_app(
     app.state.verifier_executor = verifier_executor or make_executor(
         app.state.session_factory, tools=app.state.tools
     )
+    if remediation_vcs is _UNSET:
+        remediation_vcs = GiteaVCS.from_env()
     app.state.remediation_vcs = remediation_vcs
     app.state.intel_fetcher = intel_fetcher
     app.state.password_cracker = password_cracker

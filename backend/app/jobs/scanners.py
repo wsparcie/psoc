@@ -453,6 +453,8 @@ def _gitleaks_argv(job: Job) -> list[str]:
         "--report-path",
         "/dev/stdout",
         "--no-banner",
+        "--exit-code",
+        "0",
     ]
 
 
