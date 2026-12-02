@@ -79,6 +79,29 @@ https://a.lab.test/.git/config [Status: 403, Size: 9, Words: 1, Lines: 1, Durati
 https://evil.test/secret [Status: 200, Size: 5, Words: 1, Lines: 1, Duration: 1ms]
 """
 
+ZAP_OUTPUT = """{
+  "site": [
+    {
+      "@name": "https://a.lab.test",
+      "alerts": [
+        {
+          "name": "Missing anti-clickjacking header",
+          "riskcode": "2",
+          "desc": "No X-Frame-Options header",
+          "solution": "Set an X-Frame-Options header",
+          "instances": [{"uri": "https://a.lab.test/admin", "evidence": "<html>"}]
+        }
+      ]
+    },
+    {
+      "@name": "https://evil.test",
+      "alerts": [
+        {"name": "Evil", "riskcode": "3", "instances": [{"uri": "https://evil.test/x"}]}
+      ]
+    }
+  ]
+}"""
+
 
 class FixtureRunner:
     def __init__(self, output):
@@ -232,6 +255,20 @@ class ScannerTest(unittest.TestCase):
             self._assets(AssetKind.url),
             ["https://a.lab.test/.git/config", "https://a.lab.test/admin"],
         )
+        self.assertEqual(result.status.value, "completed")
+
+    def test_zap_writes_in_scope_findings(self):
+        result, runner = self._run("zap", "a.lab.test", ZAP_OUTPUT)
+        self.assertTrue(runner.called)
+        self.assertEqual(
+            runner.argv,
+            ["zap-baseline.py", "-t", "https://a.lab.test", "-J", "/dev/stdout", "-I"],
+        )
+        findings = self._findings()
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].title, "Missing anti-clickjacking header")
+        self.assertEqual(findings[0].severity.value, "medium")
+        self.assertEqual(findings[0].location, "https://a.lab.test/admin")
         self.assertEqual(result.status.value, "completed")
 
     def test_deny_wins_over_wildcard(self):
