@@ -28,6 +28,43 @@ HTTPX_OUTPUT = """{"url": "https://a.lab.test", "host": "a.lab.test", "tech": ["
 {"url": "https://prod.lab.test", "host": "prod.lab.test", "tech": []}
 """
 
+NAABU_OUTPUT = """a.lab.test:80
+192.0.2.10:443
+evil.test:22
+198.51.100.7:8080
+"""
+
+NMAP_OUTPUT = """<?xml version="1.0"?>
+<nmaprun>
+  <host>
+    <address addr="192.0.2.10" addrtype="ipv4"/>
+    <ports>
+      <port protocol="tcp" portid="22">
+        <state state="open"/>
+        <service name="ssh" product="OpenSSH" version="9.6"/>
+      </port>
+      <port protocol="tcp" portid="443">
+        <state state="open"/>
+        <service name="https" product="nginx" version="1.25"/>
+      </port>
+      <port protocol="tcp" portid="3306">
+        <state state="closed"/>
+        <service name="mysql"/>
+      </port>
+    </ports>
+  </host>
+  <host>
+    <address addr="198.51.100.1" addrtype="ipv4"/>
+    <ports>
+      <port protocol="tcp" portid="80">
+        <state state="open"/>
+        <service name="http"/>
+      </port>
+    </ports>
+  </host>
+</nmaprun>
+"""
+
 
 class FixtureRunner:
     def __init__(self, output):
@@ -105,6 +142,34 @@ class ScannerTest(unittest.TestCase):
     def test_deny_wins_over_wildcard(self):
         self._run("subfinder", "example.test", "prod.lab.test\n")
         self.assertEqual(self._assets(AssetKind.domain), [])
+
+    def test_naabu_stores_services_only_in_scope(self):
+        result, runner = self._run("naabu", "a.lab.test", NAABU_OUTPUT)
+        self.assertTrue(runner.called)
+        self.assertEqual(
+            runner.argv,
+            ["naabu", "-silent", "-host", "a.lab.test", "-top-ports", "1000"],
+        )
+        self.assertEqual(
+            self._assets(AssetKind.service),
+            ["192.0.2.10:443", "a.lab.test:80"],
+        )
+        self.assertEqual(result.status.value, "completed")
+
+    def test_nmap_stores_open_services_only_in_scope(self):
+        result, runner = self._run("nmap", "192.0.2.10", NMAP_OUTPUT)
+        self.assertTrue(runner.called)
+        self.assertEqual(runner.argv, ["nmap", "-sV", "-oX", "-", "192.0.2.10"])
+        self.assertEqual(
+            self._assets(AssetKind.service),
+            ["192.0.2.10:22", "192.0.2.10:443"],
+        )
+        with self.Session() as session:
+            asset = session.execute(
+                select(Asset).where(Asset.value == "192.0.2.10:443")
+            ).scalar_one()
+            self.assertEqual(asset.technologies, ["1.25", "https", "nginx"])
+        self.assertEqual(result.status.value, "completed")
 
     def test_httpx_writes_url_and_host_assets_with_technologies(self):
         result, runner = self._run("httpx", "a.lab.test", HTTPX_OUTPUT)

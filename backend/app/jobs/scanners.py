@@ -6,6 +6,7 @@ current scope before it is stored as a scannable asset.
 
 import ipaddress
 import json
+import xml.etree.ElementTree as ET
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -101,6 +102,77 @@ def _dnsx_parse(session: Session, job: Job, output: str) -> None:
     store_in_scope(session, pairs)
 
 
+
+def _naabu_parse(session: Session, job: Job, output: str) -> None:
+    policy = policy_from_session(session)
+    seen: set[str] = set()
+    for line in output.splitlines():
+        line = line.strip()
+        if not line or ":" not in line:
+            continue
+        host, _, port = line.rpartition(":")
+        if not host or not port.isdigit():
+            continue
+        normalized = _check(policy, host)
+        if normalized is None or normalized in seen:
+            continue
+        seen.add(normalized)
+        _upsert_asset(session, AssetKind.host, normalized)
+        _upsert_asset(session, AssetKind.service, f"{normalized}:{port}")
+    session.commit()
+
+
+def _nmap_parse(session: Session, job: Job, output: str) -> None:
+    try:
+        root = ET.fromstring(output)
+    except ET.ParseError as exc:
+        raise ValueError("invalid nmap XML") from exc
+    policy = policy_from_session(session)
+    for host in root.findall("host"):
+        address = next(
+            (
+                a
+                for a in host.findall("address")
+                if a.get("addrtype") in (None, "ipv4", "ipv6")
+            ),
+            None,
+        )
+        if address is None:
+            continue
+        normalized = _check(policy, address.get("addr") or "")
+        if normalized is None:
+            continue
+        _upsert_asset(session, AssetKind.host, normalized)
+        for port in host.findall("./ports/port"):
+            state = port.find("state")
+            if state is not None and state.get("state") != "open":
+                continue
+            portid = port.get("portid")
+            if not portid:
+                continue
+            service = port.find("service")
+            tech = []
+            if service is not None:
+                for attr in ("name", "product", "version"):
+                    value = service.get(attr)
+                    if value:
+                        tech.append(value)
+            asset = _upsert_asset(
+                session, AssetKind.service, f"{normalized}:{portid}"
+            )
+            if tech:
+                asset.technologies = sorted(set(tech))
+    session.commit()
+
+
+def _naabu_argv(job: Job) -> list[str]:
+    return ["naabu", "-silent", "-host", job.target, "-top-ports", "1000"]
+
+
+def _nmap_argv(job: Job) -> list[str]:
+    return ["nmap", "-sV", "-oX", "-", job.target]
+
+
 def default_tools() -> dict[str, ToolSpec]:
     return {
         "subfinder": ToolSpec(
@@ -125,5 +197,15 @@ def default_tools() -> dict[str, ToolSpec]:
                 job.target,
             ],
             parse=_httpx_parse,
+        ),
+        "naabu": ToolSpec(
+            name="naabu",
+            argv=_naabu_argv,
+            parse=_naabu_parse,
+        ),
+        "nmap": ToolSpec(
+            name="nmap",
+            argv=_nmap_argv,
+            parse=_nmap_parse,
         ),
     }
