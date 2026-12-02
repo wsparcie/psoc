@@ -307,3 +307,19 @@ class DetectionRun(Base):
     ran_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     test: Mapped["DetectionTest"] = relationship(back_populates="runs")
+
+class FindingDraft(Base):
+    """Agent-produced draft for a finding; a human must accept it."""
+
+    __tablename__ = "finding_drafts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    finding_id: Mapped[int] = mapped_column(
+        ForeignKey("findings.id", ondelete="CASCADE"), index=True
+    )
+    impact: Mapped[str | None] = mapped_column(Text)
+    reproduction: Mapped[str | None] = mapped_column(Text)
+    remediation: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(128))
+    accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

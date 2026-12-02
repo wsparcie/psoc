@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import db
+from app.agents.api import router as agents_router
 from app.auth import build_router
 from app.config import Settings
 from app.cve.api import router as cve_router
@@ -11,12 +12,15 @@ from app.findings_api import router as findings_router
 from app.jobs.api import router as jobs_router
 from app.jobs.pipeline_api import router as pipeline_router
 from app.jobs.tools import default_tools
+from app.llm.client import LLMClient
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
 
 
-def create_app(settings: Settings | None = None, db_factory=None, tools=None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, db_factory=None, tools=None, llm=None
+) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
@@ -29,6 +33,10 @@ def create_app(settings: Settings | None = None, db_factory=None, tools=None) ->
     limiter = LoginRateLimiter(settings.login_max_attempts, settings.login_window_seconds)
     app.state.login_limiter = limiter
     app.state.tools = tools if tools is not None else default_tools()
+    if llm is None:
+        candidate = LLMClient.from_env()
+        llm = candidate if candidate.base_url else None
+    app.state.llm = llm
 
     # AuthMiddleware must be inside SessionMiddleware so the session is already
     # loaded when the guard runs. Starlette wraps the last-added middleware
@@ -57,6 +65,7 @@ def create_app(settings: Settings | None = None, db_factory=None, tools=None) ->
     app.include_router(alerts_router)
     app.include_router(risk_router)
     app.include_router(detection_router)
+    app.include_router(agents_router)
     return app
 
 

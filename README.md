@@ -100,6 +100,12 @@ Alerts are normalized into one table with a unique `(source, external_id)`:
 (`LLM_MODEL` default, `LLM_MODEL_<FEATURE>` overrides), redacts secret-shaped text before
 sending, and charges every response against `LLM_TOKEN_BUDGET`. It never uses a free tier.
 
+## Agents
+
+- `POST /findings/{id}/triage` asks the configured LLM for impact/reproduction/remediation and stores a **draft**.
+- `GET /findings/{id}/drafts` lists drafts; `POST /drafts/{id}/accept` lets a human apply one.
+Agents propose; a finding is never changed without acceptance, and triage returns 503 if no LLM is configured.
+
 ## Frontend
 
     cd frontend
