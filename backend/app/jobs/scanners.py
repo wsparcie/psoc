@@ -259,6 +259,59 @@ def _nuclei_argv(job: Job) -> list[str]:
     ]
 
 
+
+def _base_url(target: str) -> str:
+    if target.startswith("http://") or target.startswith("https://"):
+        return target.rstrip("/")
+    return "https://" + target.rstrip("/")
+
+
+def _katana_parse(session: Session, job: Job, output: str) -> None:
+    policy = policy_from_session(session)
+    for line in output.splitlines():
+        url = line.strip()
+        if not url or _check(policy, url) is None:
+            continue
+        _upsert_asset(session, AssetKind.url, url)
+    session.commit()
+
+
+def _katana_argv(job: Job) -> list[str]:
+    return ["katana", "-silent", "-u", _base_url(job.target), "-rl", "50"]
+
+
+def _ffuf_parse(session: Session, job: Job, output: str) -> None:
+    policy = policy_from_session(session)
+    for line in output.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        url = line.split(" [", 1)[0].strip()
+        if not url or "FUZZ" in url or _check(policy, url) is None:
+            continue
+        _upsert_asset(session, AssetKind.url, url)
+    session.commit()
+
+
+def _ffuf_argv(job: Job) -> list[str]:
+    wordlist = (
+        job.params.get("wordlist")
+        or "/usr/share/seclists/Discovery/Web-Content/common.txt"
+    )
+    return [
+        "ffuf",
+        "-s",
+        "-u",
+        _base_url(job.target) + "/FUZZ",
+        "-w",
+        wordlist,
+        "-rate",
+        "50",
+        "-mc",
+        "200,204,301,302,401,403",
+    ]
+
+
 def default_tools() -> dict[str, ToolSpec]:
     return {
         "subfinder": ToolSpec(
@@ -298,5 +351,15 @@ def default_tools() -> dict[str, ToolSpec]:
             name="nuclei",
             argv=_nuclei_argv,
             parse=_nuclei_parse,
+        ),
+        "katana": ToolSpec(
+            name="katana",
+            argv=_katana_argv,
+            parse=_katana_parse,
+        ),
+        "ffuf": ToolSpec(
+            name="ffuf",
+            argv=_ffuf_argv,
+            parse=_ffuf_parse,
         ),
     }
