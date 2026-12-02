@@ -5,6 +5,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://soc:${POSTGRES_PASSWORD:?set in .env}@db:5432/soc
       REDIS_URL: redis://redis:6379/0
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?set in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set in .env}
     depends_on: [db, redis]
   db:
     image: postgres:17-alpine

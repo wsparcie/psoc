@@ -24,6 +24,17 @@ go through Alembic migrations in `backend/alembic/`:
 The connection URL comes from the `DATABASE_URL` environment variable, the same value
 the API uses.
 
+## Authentication
+
+There is a single administrator. Set `ADMIN_USERNAME`, an Argon2 hash in
+`ADMIN_PASSWORD_HASH` and a random `SESSION_SECRET` in `.env`:
+
+    cd backend && python -c "from app.security import hash_password; print(hash_password('change-me'))"
+
+`POST /auth/login` sets an HttpOnly session cookie; `POST /auth/logout` clears it.
+Failed logins are rate limited per client and username. Every route except `/health`
+and `/auth/login` returns `401` without a valid session.
+
 ## Test
 
     cd backend && python -m unittest discover -s tests
