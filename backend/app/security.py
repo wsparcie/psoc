@@ -66,6 +66,14 @@ def client_key(request: Request, username: str) -> str:
     return f"{client}:{username}"
 
 
+def actor(request: Request) -> str:
+    return request.session.get("username") or "admin"
+
+
+def client_ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
 def is_authenticated(request: Request) -> bool:
     session = request.scope.get("session") or {}
     return session.get("authenticated") is True

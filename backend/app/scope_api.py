@@ -15,6 +15,7 @@ from app.audit import write_audit
 from app.db import get_session
 from app.models import Scope, ScopeKind
 from app.scope import OutOfScope, Scope as ScopePolicy
+from app.security import actor, client_ip
 
 router = APIRouter(prefix="/scope", tags=["scope"])
 
@@ -31,14 +32,6 @@ class EntryUpdate(BaseModel):
 
 class CheckIn(BaseModel):
     target: str
-
-
-def _actor(request: Request) -> str:
-    return request.session.get("username") or "admin"
-
-
-def _ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
 
 
 def _serialize(entry: Scope) -> dict:
@@ -88,9 +81,9 @@ def check_target(
         write_audit(
             session,
             "scope.check.denied",
-            _actor(request),
+            actor(request),
             target=payload.target,
-            ip=_ip(request),
+            ip=client_ip(request),
         )
         session.commit()
         raise HTTPException(
@@ -111,10 +104,10 @@ def create_entry(
     write_audit(
         session,
         "scope.create",
-        _actor(request),
+        actor(request),
         target=value,
         detail={"kind": payload.kind.value},
-        ip=_ip(request),
+        ip=client_ip(request),
     )
     try:
         session.commit()
@@ -146,10 +139,10 @@ def update_entry(
     write_audit(
         session,
         "scope.update",
-        _actor(request),
+        actor(request),
         target=entry.value,
         detail={"id": entry.id, "kind": entry.kind.value},
-        ip=_ip(request),
+        ip=client_ip(request),
     )
     try:
         session.commit()
@@ -175,10 +168,10 @@ def delete_entry(
     write_audit(
         session,
         "scope.delete",
-        _actor(request),
+        actor(request),
         target=entry.value,
         detail={"id": entry.id, "kind": entry.kind.value},
-        ip=_ip(request),
+        ip=client_ip(request),
     )
     session.delete(entry)
     session.commit()

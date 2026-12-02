@@ -6,6 +6,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import db
 from app.auth import build_router
 from app.config import Settings
+from app.findings_api import router as findings_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter
 
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None, db_factory=None) -> FastAPI:
 
     app.include_router(build_router(settings, limiter))
     app.include_router(scope_router)
+    app.include_router(findings_router)
     return app
 
 
