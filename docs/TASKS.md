@@ -47,3 +47,13 @@ Each task: its own branch, tests, short README update. Done means the acceptance
 - [ ] 30. Password audit: hashcat jobs on hashes from owned systems, approval required, results encrypted, no plaintext in logs.
 - [ ] 31. Wi-Fi: import results from an external sensor for owned networks.
 - [ ] 32. Binary analysis: Ghidra headless, capa, YARA in a container without network.
+
+## Operational notes
+- `naabu` defaults to a SYN scan, which needs `CAP_NET_RAW` (or root). Run the job worker container
+  with that capability, or every naabu job will fail; do not widen worker privileges beyond
+  `CAP_NET_RAW` to work around this. Unverified here: naabu's non-root (`CONNECT`) scan flag — no
+  environment used for this review had the binary installed to check its `--help` output, so
+  confirm the exact flag name against the installed version before relying on it as a root-free
+  alternative, rather than guessing it.
+- `wpscan`, OWASP ZAP and `hashcat` are not installed by `scripts/install-tools.sh` (heavy Ruby/
+  Java/apt installs); their workers are fixture-tested only until that's done.

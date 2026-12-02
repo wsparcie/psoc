@@ -13,6 +13,7 @@ from app.agents.remediation import (
     mark_merged,
     retest,
 )
+from app.agents.vcs import GiteaError
 from app.agents.verification import (
     ApprovalRequired,
     ToolNotAllowed,
@@ -299,9 +300,24 @@ def start_remediation(
             status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="VCS is not configured",
         )
-    remediation = create_remediation(
-        session, finding, vcs, patch=payload.patch, title=payload.title
-    )
+    try:
+        remediation = create_remediation(
+            session, finding, vcs, patch=payload.patch, title=payload.title
+        )
+    except GiteaError as exc:
+        write_audit(
+            session,
+            "remediation.failed",
+            actor(request),
+            target=finding.fingerprint,
+            detail={"finding_id": finding.id, "error": str(exc)},
+            ip=client_ip(request),
+        )
+        session.commit()
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail=f"could not open the remediation PR: {exc}",
+        ) from exc
     write_audit(
         session,
         "remediation.create",
