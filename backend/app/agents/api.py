@@ -6,9 +6,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.triage import triage_finding
+from app.agents.verification import (
+    ApprovalRequired,
+    ToolNotAllowed,
+    approve_step,
+    create_run,
+    execute_step,
+)
 from app.audit import write_audit
 from app.db import get_session
-from app.models import Finding, FindingDraft
+from app.models import Finding, FindingDraft, VerificationRun, VerificationStep
+from app.scope import OutOfScope
 from app.security import actor, client_ip
 
 router = APIRouter(tags=["agents"])
@@ -111,3 +119,131 @@ def accept_draft(
     )
     session.commit()
     return {"draft_id": draft.id, "finding_id": finding.id, "accepted": True}
+
+
+def _step_dict(step: VerificationStep) -> dict:
+    return {
+        "id": step.id,
+        "run_id": step.run_id,
+        "tool": step.tool,
+        "target": step.target,
+        "approved": step.approved,
+        "executed": step.executed,
+        "result": step.result,
+    }
+
+
+def _run_dict(run: VerificationRun) -> dict:
+    return {
+        "id": run.id,
+        "finding_id": run.finding_id,
+        "status": run.status,
+        "steps": [_step_dict(step) for step in run.steps],
+    }
+
+
+@router.post("/findings/{finding_id}/verification")
+def start_verification(
+    finding_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    finding = session.get(Finding, finding_id)
+    if finding is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    run = create_run(session, finding)
+    write_audit(
+        session,
+        "verification.create",
+        actor(request),
+        target=finding.fingerprint,
+        detail={"finding_id": finding.id, "run_id": run.id},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return _run_dict(run)
+
+
+@router.get("/verification/{run_id}")
+def get_verification(
+    run_id: int, session: Session = Depends(get_session)
+) -> dict:
+    run = session.get(VerificationRun, run_id)
+    if run is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    return _run_dict(run)
+
+
+@router.post("/verification/steps/{step_id}/approve")
+def approve_verification_step(
+    step_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    step = session.get(VerificationStep, step_id)
+    if step is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    run = session.get(VerificationRun, step.run_id)
+    if run is not None:
+        run.status = "approved"
+    approve_step(session, step)
+    write_audit(
+        session,
+        "verification.approve",
+        actor(request),
+        target=step.target,
+        detail={"step_id": step.id, "tool": step.tool},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return _step_dict(step)
+
+
+@router.post("/verification/steps/{step_id}/execute")
+def execute_verification_step(
+    step_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    step = session.get(VerificationStep, step_id)
+    if step is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    executor = getattr(request.app.state, "verifier_executor", None)
+    if executor is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="verifier executor not configured",
+        )
+    try:
+        step = execute_step(session, step, executor)
+    except ToolNotAllowed as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST,
+            detail=f"tool not allowed: {exc}",
+        ) from exc
+    except ApprovalRequired as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
+    except OutOfScope as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN, detail="target not allowed"
+        ) from exc
+    write_audit(
+        session,
+        "verification.execute",
+        actor(request),
+        target=step.target,
+        detail={"step_id": step.id, "tool": step.tool},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return _step_dict(step)

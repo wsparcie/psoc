@@ -11,6 +11,7 @@ from app.cve.api import router as cve_router
 from app.findings_api import router as findings_router
 from app.jobs.api import router as jobs_router
 from app.jobs.pipeline_api import router as pipeline_router
+from app.jobs.pipeline import make_executor
 from app.jobs.tools import default_tools
 from app.llm.client import LLMClient
 from app.scope_api import router as scope_router
@@ -19,7 +20,11 @@ from app.soc.api import detection_router, risk_router, router as alerts_router
 
 
 def create_app(
-    settings: Settings | None = None, db_factory=None, tools=None, llm=None
+    settings: Settings | None = None,
+    db_factory=None,
+    tools=None,
+    llm=None,
+    verifier_executor=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
@@ -37,6 +42,9 @@ def create_app(
         candidate = LLMClient.from_env()
         llm = candidate if candidate.base_url else None
     app.state.llm = llm
+    app.state.verifier_executor = verifier_executor or make_executor(
+        app.state.session_factory, tools=app.state.tools
+    )
 
     # AuthMiddleware must be inside SessionMiddleware so the session is already
     # loaded when the guard runs. Starlette wraps the last-added middleware

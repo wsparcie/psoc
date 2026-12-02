@@ -106,6 +106,11 @@ sending, and charges every response against `LLM_TOKEN_BUDGET`. It never uses a 
 - `GET /findings/{id}/drafts` lists drafts; `POST /drafts/{id}/accept` lets a human apply one.
 Agents propose; a finding is never changed without acceptance, and triage returns 503 if no LLM is configured.
 
+- `POST /findings/{id}/verification` proposes verification steps using only the
+  non-destructive allow-list (`httpx`, `dnsx`, `nmap`, `nuclei`) and only in-scope targets.
+- `POST /verification/steps/{id}/approve` then `POST /verification/steps/{id}/execute`
+  require explicit per-step approval; executing an unapproved step returns 403.
+
 ## Frontend
 
     cd frontend
