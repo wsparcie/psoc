@@ -1,0 +1,151 @@
+"""SQLAlchemy models for the data model in ``docs/SPEC.md``."""
+
+import enum
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class ScopeKind(str, enum.Enum):
+    allow = "allow"
+    deny = "deny"
+
+
+class AssetKind(str, enum.Enum):
+    domain = "domain"
+    host = "host"
+    url = "url"
+    service = "service"
+
+
+class ScanStatus(str, enum.Enum):
+    pending = "pending"
+    running = "running"
+    completed = "completed"
+    failed = "failed"
+    cancelled = "cancelled"
+
+
+class Severity(str, enum.Enum):
+    info = "info"
+    low = "low"
+    medium = "medium"
+    high = "high"
+    critical = "critical"
+
+
+class FindingStatus(str, enum.Enum):
+    new = "new"
+    confirmed = "confirmed"
+    false_positive = "false_positive"
+    accepted = "accepted"
+    fixed = "fixed"
+    reopened = "reopened"
+
+
+def _enum(cls: type[enum.Enum]) -> Enum:
+    """Portable enum column: VARCHAR + CHECK, works on SQLite and PostgreSQL."""
+    return Enum(cls, native_enum=False, length=max(len(m.name) for m in cls))
+
+
+class Scope(Base):
+    """Allowed and denied targets. Entries are unique per (kind, value)."""
+
+    __tablename__ = "scopes"
+    __table_args__ = (UniqueConstraint("kind", "value", name="uq_scopes_kind_value"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[ScopeKind] = mapped_column(_enum(ScopeKind))
+    value: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Asset(Base):
+    __tablename__ = "assets"
+    __table_args__ = (UniqueConstraint("kind", "value", name="uq_assets_kind_value"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[AssetKind] = mapped_column(_enum(AssetKind))
+    value: Mapped[str] = mapped_column(String(1024))
+    technologies: Mapped[list] = mapped_column(JSON, default=list)
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    findings: Mapped[list["Finding"]] = relationship(back_populates="asset")
+
+
+class Scan(Base):
+    __tablename__ = "scans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tool: Mapped[str] = mapped_column(String(64))
+    target: Mapped[str] = mapped_column(String(1024))
+    status: Mapped[ScanStatus] = mapped_column(_enum(ScanStatus), default=ScanStatus.pending)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    raw_output_path: Mapped[str | None] = mapped_column(String(2048))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    asset_id: Mapped[int | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL")
+    )
+    title: Mapped[str] = mapped_column(String(512))
+    severity: Mapped[Severity] = mapped_column(_enum(Severity), default=Severity.info)
+    cve: Mapped[str | None] = mapped_column(String(32))
+    epss: Mapped[float | None] = mapped_column(Float)
+    kev: Mapped[bool] = mapped_column(Boolean, default=False)
+    location: Mapped[str | None] = mapped_column(String(2048))
+    reproduction: Mapped[str | None] = mapped_column(Text)
+    impact: Mapped[str | None] = mapped_column(Text)
+    remediation: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[FindingStatus] = mapped_column(_enum(FindingStatus), default=FindingStatus.new)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    asset: Mapped["Asset | None"] = relationship(back_populates="findings")
+    history: Mapped[list["FindingHistory"]] = relationship(
+        back_populates="finding",
+        cascade="all, delete-orphan",
+        order_by="FindingHistory.created_at",
+    )
+
+
+class FindingHistory(Base):
+    __tablename__ = "finding_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    finding_id: Mapped[int] = mapped_column(
+        ForeignKey("findings.id", ondelete="CASCADE"), index=True
+    )
+    old_status: Mapped[FindingStatus | None] = mapped_column(_enum(FindingStatus))
+    new_status: Mapped[FindingStatus] = mapped_column(_enum(FindingStatus))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    finding: Mapped["Finding"] = relationship(back_populates="history")
