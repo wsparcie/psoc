@@ -15,6 +15,7 @@ from app.audit import write_audit
 from app.db import get_session
 from app.models import Scope, ScopeKind
 from app.scope import OutOfScope, Scope as ScopePolicy
+from app.scope_store import policy_from_session
 from app.security import actor, client_ip
 
 router = APIRouter(prefix="/scope", tags=["scope"])
@@ -55,13 +56,6 @@ def _validate_value(value: str) -> str:
     return value
 
 
-def _policy(session: Session) -> ScopePolicy:
-    entries = session.execute(select(Scope)).scalars().all()
-    allow = tuple(e.value for e in entries if e.kind == ScopeKind.allow)
-    deny = tuple(e.value for e in entries if e.kind == ScopeKind.deny)
-    return ScopePolicy(allow=allow, deny=deny)
-
-
 @router.get("")
 def list_entries(session: Session = Depends(get_session)) -> list[dict]:
     entries = session.execute(select(Scope).order_by(Scope.id)).scalars().all()
@@ -74,7 +68,7 @@ def check_target(
     request: Request,
     session: Session = Depends(get_session),
 ) -> dict[str, str]:
-    policy = _policy(session)
+    policy = policy_from_session(session)
     try:
         host = policy.check(payload.target)
     except OutOfScope as exc:

@@ -47,6 +47,18 @@ and `/auth/login` returns `401` without a valid session.
 Scope checks are compiled from the stored entries into `app.scope.Scope`, so
 exclusions always win. Denied checks and every mutation write an audit log entry.
 
+## Jobs
+
+`POST /jobs` queues a tool run, but only for an in-scope target (`403` otherwise).
+The worker re-checks scope before starting any process, enforces a timeout, supports
+cancellation and streams logs over SSE:
+
+    python -m app.jobs.worker            # separate worker process
+
+- `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel`
+- `GET /jobs/{id}/logs` - stored log lines as JSON
+- `GET /jobs/{id}/events` - live Server-Sent Events stream
+
 ## Frontend
 
     cd frontend

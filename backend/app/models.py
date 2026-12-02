@@ -163,3 +163,37 @@ class AuditLog(Base):
     detail: Mapped[dict | None] = mapped_column(JSON)
     ip: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class Job(Base):
+    """A queued or running tool invocation. Target is always scope-checked."""
+
+    __tablename__ = "jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tool: Mapped[str] = mapped_column(String(64))
+    target: Mapped[str] = mapped_column(String(1024))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[ScanStatus] = mapped_column(_enum(ScanStatus), default=ScanStatus.pending)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=300)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    raw_output_path: Mapped[str | None] = mapped_column(String(2048))
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    logs: Mapped[list["JobLog"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan", order_by="JobLog.id"
+    )
+
+
+class JobLog(Base):
+    __tablename__ = "job_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    stream: Mapped[str] = mapped_column(String(16), default="stdout")
+    message: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    job: Mapped["Job"] = relationship(back_populates="logs")

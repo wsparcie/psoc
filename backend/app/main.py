@@ -7,11 +7,13 @@ from app import db
 from app.auth import build_router
 from app.config import Settings
 from app.findings_api import router as findings_router
+from app.jobs.api import router as jobs_router
+from app.jobs.tools import default_tools
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 
 
-def create_app(settings: Settings | None = None, db_factory=None) -> FastAPI:
+def create_app(settings: Settings | None = None, db_factory=None, tools=None) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
@@ -23,6 +25,7 @@ def create_app(settings: Settings | None = None, db_factory=None) -> FastAPI:
 
     limiter = LoginRateLimiter(settings.login_max_attempts, settings.login_window_seconds)
     app.state.login_limiter = limiter
+    app.state.tools = tools if tools is not None else default_tools()
 
     # AuthMiddleware must be inside SessionMiddleware so the session is already
     # loaded when the guard runs. Starlette wraps the last-added middleware
@@ -45,6 +48,7 @@ def create_app(settings: Settings | None = None, db_factory=None) -> FastAPI:
     app.include_router(build_router(settings, limiter))
     app.include_router(scope_router)
     app.include_router(findings_router)
+    app.include_router(jobs_router)
     return app
 
 
