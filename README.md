@@ -110,6 +110,9 @@ Agents propose; a finding is never changed without acceptance, and triage return
   non-destructive allow-list (`httpx`, `dnsx`, `nmap`, `nuclei`) and only in-scope targets.
 - `POST /verification/steps/{id}/approve` then `POST /verification/steps/{id}/execute`
   require explicit per-step approval; executing an unapproved step returns 403.
+- `POST /findings/{id}/remediation` opens the patch as a pull request and **never merges it**.
+  `POST /remediations/{id}/merged` records a human/CI merge; `POST /remediations/{id}/retest`
+  only runs after that and is scope-checked.
 
 ## Frontend
 

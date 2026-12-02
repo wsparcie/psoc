@@ -1,11 +1,18 @@
 """Agent endpoints. Drafts never change a finding until a human accepts them."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
 from fastapi import status as http_status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.triage import triage_finding
+from app.agents.remediation import (
+    RemediationError,
+    create_remediation,
+    mark_merged,
+    retest,
+)
 from app.agents.verification import (
     ApprovalRequired,
     ToolNotAllowed,
@@ -15,7 +22,13 @@ from app.agents.verification import (
 )
 from app.audit import write_audit
 from app.db import get_session
-from app.models import Finding, FindingDraft, VerificationRun, VerificationStep
+from app.models import (
+    Finding,
+    FindingDraft,
+    Remediation,
+    VerificationRun,
+    VerificationStep,
+)
 from app.scope import OutOfScope
 from app.security import actor, client_ip
 
@@ -247,3 +260,112 @@ def execute_verification_step(
     )
     session.commit()
     return _step_dict(step)
+
+
+class RemediationIn(BaseModel):
+    patch: str
+    title: str | None = None
+
+
+def _remediation_dict(remediation: Remediation) -> dict:
+    return {
+        "id": remediation.id,
+        "finding_id": remediation.finding_id,
+        "branch": remediation.branch,
+        "pr_url": remediation.pr_url,
+        "status": remediation.status,
+        "retest_result": remediation.retest_result,
+        "created_at": remediation.created_at.isoformat()
+        if remediation.created_at
+        else None,
+    }
+
+
+@router.post("/findings/{finding_id}/remediation")
+def start_remediation(
+    finding_id: int,
+    payload: RemediationIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    finding = session.get(Finding, finding_id)
+    if finding is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    vcs = getattr(request.app.state, "remediation_vcs", None)
+    if vcs is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="VCS is not configured",
+        )
+    remediation = create_remediation(
+        session, finding, vcs, patch=payload.patch, title=payload.title
+    )
+    write_audit(
+        session,
+        "remediation.create",
+        actor(request),
+        target=finding.fingerprint,
+        detail={"finding_id": finding.id, "pr_url": remediation.pr_url},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return _remediation_dict(remediation)
+
+
+@router.post("/remediations/{remediation_id}/merged")
+def mark_remediation_merged(
+    remediation_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    remediation = session.get(Remediation, remediation_id)
+    if remediation is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    remediation = mark_merged(session, remediation)
+    write_audit(
+        session,
+        "remediation.merged",
+        actor(request),
+        detail={"remediation_id": remediation.id},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return _remediation_dict(remediation)
+
+
+@router.post("/remediations/{remediation_id}/retest")
+def retest_remediation(
+    remediation_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    remediation = session.get(Remediation, remediation_id)
+    if remediation is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    executor = getattr(request.app.state, "verifier_executor", None)
+    if executor is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="retest executor not configured",
+        )
+    try:
+        remediation = retest(session, remediation, executor)
+    except RemediationError as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+    write_audit(
+        session,
+        "remediation.retest",
+        actor(request),
+        detail={"remediation_id": remediation.id},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return _remediation_dict(remediation)
