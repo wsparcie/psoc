@@ -13,12 +13,17 @@ from sqlalchemy.orm import Session
 from app.models import Job
 
 
+class ToolPreconditionError(RuntimeError):
+    """The tool must not run for this target (e.g. not a WordPress site)."""
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
     argv: Callable[[Job], list[str]]
     parse: Callable[[Session, Job, str], None] | None = None
     stdin: Callable[[Job], str] | None = None
+    precondition: Callable[[Session, Job], None] | None = None
 
 
 def default_tools() -> dict[str, ToolSpec]:

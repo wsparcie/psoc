@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.db import get_session
 from app.jobs import service
 from app.jobs.service import TERMINAL, UnknownTool
+from app.jobs.tools import ToolPreconditionError
 from app.models import Job, JobLog
 from app.scope import OutOfScope
 from app.security import actor, client_ip
@@ -76,6 +77,10 @@ def create_job(
     except UnknownTool as exc:
         raise HTTPException(
             status_code=http_status.HTTP_400_BAD_REQUEST, detail=f"unknown tool: {exc}"
+        ) from exc
+    except ToolPreconditionError as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
     return _job_dict(job)
 

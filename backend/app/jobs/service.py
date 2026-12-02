@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.audit import write_audit
 from app.jobs.runner import CommandTimeout, Runner, SubprocessRunner
-from app.jobs.tools import ToolSpec, default_tools
+from app.jobs.tools import ToolPreconditionError, ToolSpec, default_tools
 from app.models import Job, JobLog, ScanStatus
 from app.scope import OutOfScope
 from app.scope_store import policy_from_session
@@ -69,6 +69,21 @@ def enqueue(
         status=ScanStatus.pending,
         timeout_seconds=timeout_seconds,
     )
+    spec = tools[tool]
+    if spec.precondition is not None:
+        try:
+            spec.precondition(session, job)
+        except ToolPreconditionError as exc:
+            write_audit(
+                session,
+                "job.enqueue.refused",
+                actor,
+                target=host,
+                detail={"tool": tool, "reason": str(exc)},
+                ip=ip,
+            )
+            session.commit()
+            raise
     session.add(job)
     write_audit(
         session, "job.enqueue", actor, target=host, detail={"tool": tool}, ip=ip
@@ -135,6 +150,17 @@ def run_job(
             job.finished_at = _now()
             session.commit()
             return job
+
+        if spec.precondition is not None:
+            try:
+                spec.precondition(session, job)
+            except ToolPreconditionError as exc:
+                job.status = ScanStatus.cancelled
+                job.error = str(exc)
+                job.finished_at = _now()
+                _log(session, job, "info", f"refused: {exc}")
+                session.commit()
+                return job
 
         job.status = ScanStatus.running
         job.started_at = _now()
