@@ -125,6 +125,12 @@ Agents propose; a finding is never changed without acceptance, and triage return
 Set `UPSTREAM_PROXY` (e.g. `http://127.0.0.1:8080`) to route web tools (`httpx`, `katana`,
 `nuclei`, `ffuf`) through a Caido or Burp proxy; unset it to go direct.
 
+## External intelligence
+
+`POST /intel/{shodan|censys|zoomeye}` looks up an **in-scope** asset (403 otherwise) using
+keys from the environment (`SHODAN_API_KEY`, `CENSYS_API_ID`/`CENSYS_API_SECRET`,
+`ZOOMEYE_API_KEY`). Open ports are stored as service assets; a missing key returns 503.
+
 ## Frontend
 
     cd frontend
