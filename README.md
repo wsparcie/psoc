@@ -88,6 +88,7 @@ Alerts are normalized into one table with a unique `(source, external_id)`:
 
 - `POST /alerts/ingest/wazuh` - ingest Wazuh alert JSON (read-only API user; the fetch
   helper is a manual CLI path and is never used by tests).
+- `POST /alerts/ingest/suricata` - ingest Suricata EVE alert objects (non-alert events ignored).
 - `GET /alerts` - list/filter by `source`, `severity`, `host`.
 
 ## Frontend

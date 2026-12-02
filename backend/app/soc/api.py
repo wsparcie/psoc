@@ -10,6 +10,7 @@ from app.db import get_session
 from app.models import Alert, Severity
 from app.security import actor, client_ip
 from app.soc.alerts import ingest
+from app.soc.suricata import parse_suricata
 from app.soc.wazuh import parse_wazuh
 
 router = APIRouter(prefix="/alerts", tags=["soc"])
@@ -50,6 +51,29 @@ def ingest_wazuh(
     write_audit(
         session,
         "alerts.ingest.wazuh",
+        actor(request),
+        detail={"count": count},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return {"ingested": count}
+
+
+@router.post("/ingest/suricata")
+def ingest_suricata(
+    payload: IngestIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    records = [
+        record
+        for record in (parse_suricata(item) for item in payload.alerts)
+        if record is not None and record["external_id"]
+    ]
+    count = ingest(session, records)
+    write_audit(
+        session,
+        "alerts.ingest.suricata",
         actor(request),
         detail={"count": count},
         ip=client_ip(request),
