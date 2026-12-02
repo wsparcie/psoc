@@ -273,3 +273,37 @@ class Alert(Base):
     ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     asset: Mapped["Asset | None"] = relationship()
+
+class DetectionTest(Base):
+    """A safe detection test mapped to a MITRE ATT&CK technique."""
+
+    __tablename__ = "detection_tests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    technique_id: Mapped[str] = mapped_column(String(32), index=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    safe: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    runs: Mapped[list["DetectionRun"]] = relationship(
+        back_populates="test", cascade="all, delete-orphan", order_by="DetectionRun.id"
+    )
+
+
+class DetectionRun(Base):
+    __tablename__ = "detection_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    test_id: Mapped[int] = mapped_column(
+        ForeignKey("detection_tests.id", ondelete="CASCADE"), index=True
+    )
+    approved_by: Mapped[str] = mapped_column(String(64))
+    detected: Mapped[bool] = mapped_column(Boolean, default=False)
+    alert_id: Mapped[int | None] = mapped_column(
+        ForeignKey("alerts.id", ondelete="SET NULL")
+    )
+    notes: Mapped[str | None] = mapped_column(Text)
+    ran_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    test: Mapped["DetectionTest"] = relationship(back_populates="runs")

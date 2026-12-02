@@ -91,6 +91,8 @@ Alerts are normalized into one table with a unique `(source, external_id)`:
 - `POST /alerts/ingest/suricata` - ingest Suricata EVE alert objects (non-alert events ignored).
 - `GET /alerts` - list/filter by `source`, `severity`, `host`.
 - `GET /risk` - per-host risk score combining correlated alerts and findings.
+- `GET/POST /detections`, `POST /detections/{id}/run` - MITRE ATT&CK-mapped detection tests.
+  A run requires an explicitly approved, `safe` test and only checks ingested alerts; it never attacks a target.
 
 ## Frontend
 
