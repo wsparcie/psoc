@@ -59,6 +59,9 @@ cancellation and streams logs over SSE:
 - `GET /jobs/{id}/logs` - stored log lines as JSON
 - `GET /jobs/{id}/events` - live Server-Sent Events stream
 
+Available tools so far: `subfinder`, `dnsx`. Discovered names are re-checked against
+scope before they are stored as assets.
+
 ## Frontend
 
     cd frontend

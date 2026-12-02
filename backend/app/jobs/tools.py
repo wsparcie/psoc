@@ -18,6 +18,7 @@ class ToolSpec:
     name: str
     argv: Callable[[Job], list[str]]
     parse: Callable[[Session, Job, str], None] | None = None
+    stdin: Callable[[Job], str] | None = None
 
 
 def default_tools() -> dict[str, ToolSpec]:

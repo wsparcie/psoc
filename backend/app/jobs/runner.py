@@ -30,6 +30,7 @@ class Runner(Protocol):
         timeout: float,
         on_line: OnLine,
         should_cancel: ShouldCancel,
+        stdin: str | None = None,
     ) -> CompletedProcess: ...
 
 
@@ -47,15 +48,20 @@ class SubprocessRunner:
         timeout: float,
         on_line: OnLine,
         should_cancel: ShouldCancel,
+        stdin: str | None = None,
     ) -> CompletedProcess:
         process = subprocess.Popen(
             argv,
+            stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             bufsize=1,
             shell=False,
         )
+        if stdin is not None and process.stdin is not None:
+            process.stdin.write(stdin)
+            process.stdin.close()
         stdout: list[str] = []
         stderr: list[str] = []
 
