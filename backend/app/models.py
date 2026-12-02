@@ -225,3 +225,23 @@ class Secret(Base):
     )
     first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class Cve(Base):
+    """A CVE enriched from NVD, CISA KEV and EPSS."""
+
+    __tablename__ = "cves"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cve_id: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    cvss_score: Mapped[float | None] = mapped_column(Float)
+    severity: Mapped[Severity | None] = mapped_column(_enum(Severity))
+    published: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    modified: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    kev: Mapped[bool] = mapped_column(Boolean, default=False)
+    kev_due_date: Mapped[str | None] = mapped_column(String(32))
+    epss: Mapped[float | None] = mapped_column(Float)
+    epss_percentile: Mapped[float | None] = mapped_column(Float)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )

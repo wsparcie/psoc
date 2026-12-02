@@ -71,6 +71,15 @@ naabu -> nmap -> nuclei and returns a diff (`new`, `reopened`, `fixed`) against
 the previous run. `GET/POST /schedules`, `DELETE /schedules/{id}` manage periodic
 runs; `python -m app.jobs.scheduler` executes due schedules.
 
+## CVE library
+
+`Cve` rows merge NVD, CISA KEV and EPSS. Parsing/merging is pure and unit tested;
+the network sync is a manual CLI that is never run by the tests:
+
+    python -m app.cve.fetch     # NVD + KEV + EPSS -> database
+
+`GET /cves` (filters `kev`, `severity`, `q`) and `GET /cves/{id}` expose the library.
+
 ## Frontend
 
     cd frontend
