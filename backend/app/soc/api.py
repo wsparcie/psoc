@@ -1,15 +1,19 @@
 """Alert ingestion and listing API."""
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import status as http_status
+from datetime import datetime
+
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit import write_audit
 from app.db import get_session
-from app.models import Alert, Severity
+from app.models import Alert, DetectionTest, Severity
 from app.security import actor, client_ip
 from app.soc.alerts import ingest
+from app.soc.detections import ApprovalRequired, UnsafeTest, run_detection
 from app.soc.risk import risk_scores
 from app.soc.suricata import parse_suricata
 from app.soc.wazuh import parse_wazuh
@@ -108,3 +112,123 @@ risk_router = APIRouter(prefix="/risk", tags=["soc"])
 @risk_router.get("")
 def get_risk(session: Session = Depends(get_session)) -> list[dict]:
     return risk_scores(session)
+
+
+detection_router = APIRouter(prefix="/detections", tags=["soc"])
+
+
+class DetectionIn(BaseModel):
+    name: str
+    technique_id: str
+    description: str | None = None
+    safe: bool = True
+
+
+class DetectionRunIn(BaseModel):
+    approved: bool = False
+    since: datetime | None = None
+    window_seconds: int = 3600
+
+
+def _detection_dict(test: DetectionTest) -> dict:
+    last = test.runs[-1] if test.runs else None
+    return {
+        "id": test.id,
+        "name": test.name,
+        "technique_id": test.technique_id,
+        "description": test.description,
+        "safe": test.safe,
+        "last_run": {
+            "detected": last.detected,
+            "ran_at": last.ran_at.isoformat() if last.ran_at else None,
+            "approved_by": last.approved_by,
+        }
+        if last
+        else None,
+    }
+
+
+@detection_router.get("")
+def list_detections(session: Session = Depends(get_session)) -> list[dict]:
+    tests = (
+        session.execute(select(DetectionTest).order_by(DetectionTest.id))
+        .scalars()
+        .all()
+    )
+    return [_detection_dict(test) for test in tests]
+
+
+@detection_router.post("", status_code=http_status.HTTP_201_CREATED)
+def create_detection(
+    payload: DetectionIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    test = DetectionTest(
+        name=payload.name,
+        technique_id=payload.technique_id,
+        description=payload.description,
+        safe=payload.safe,
+    )
+    session.add(test)
+    write_audit(
+        session,
+        "detection.create",
+        actor(request),
+        detail={"technique_id": payload.technique_id, "safe": payload.safe},
+        ip=client_ip(request),
+    )
+    session.commit()
+    session.refresh(test)
+    return _detection_dict(test)
+
+
+@detection_router.post("/{test_id}/run")
+def run_detection_endpoint(
+    test_id: int,
+    payload: DetectionRunIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    test = session.get(DetectionTest, test_id)
+    if test is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    try:
+        run = run_detection(
+            session,
+            test,
+            approved=payload.approved,
+            approved_by=actor(request),
+            since=payload.since,
+            window_seconds=payload.window_seconds,
+        )
+    except UnsafeTest as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+    except ApprovalRequired as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
+    write_audit(
+        session,
+        "detection.run",
+        actor(request),
+        detail={
+            "test_id": test.id,
+            "technique_id": test.technique_id,
+            "detected": run.detected,
+        },
+        ip=client_ip(request),
+    )
+    session.commit()
+    return {
+        "id": run.id,
+        "test_id": test.id,
+        "technique_id": test.technique_id,
+        "detected": run.detected,
+        "alert_id": run.alert_id,
+        "ran_at": run.ran_at.isoformat() if run.ran_at else None,
+    }
