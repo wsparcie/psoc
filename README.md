@@ -114,6 +114,12 @@ Agents propose; a finding is never changed without acceptance, and triage return
   `POST /remediations/{id}/merged` records a human/CI merge; `POST /remediations/{id}/retest`
   only runs after that and is scope-checked.
 
+## Reports
+
+- `GET /reports/findings.md` - Markdown summary + findings.
+- `GET /reports/findings.pdf` - PDF generated with ReportLab; all dynamic text is XML-escaped
+  so scanned titles/descriptions cannot inject markup.
+
 ## Frontend
 
     cd frontend
