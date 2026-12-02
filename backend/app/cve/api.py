@@ -5,6 +5,7 @@ from fastapi import status as http_status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.cve.match import match_all
 from app.db import get_session
 from app.models import Cve, Severity
 
@@ -47,6 +48,11 @@ def list_cves(
         )
     statement = statement.order_by(Cve.cve_id).limit(limit)
     return [_cve_dict(row) for row in session.execute(statement).scalars().all()]
+
+
+@router.post("/match")
+def match(session: Session = Depends(get_session)) -> dict:
+    return match_all(session)
 
 
 @router.get("/{cve_id}")

@@ -242,6 +242,7 @@ class Cve(Base):
     kev_due_date: Mapped[str | None] = mapped_column(String(32))
     epss: Mapped[float | None] = mapped_column(Float)
     epss_percentile: Mapped[float | None] = mapped_column(Float)
+    references: Mapped[list | None] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
