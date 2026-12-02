@@ -23,6 +23,11 @@ DNSX_OUTPUT = """a.lab.test [192.0.2.10]
 evil.test [198.51.100.1]
 """
 
+HTTPX_OUTPUT = """{"url": "https://a.lab.test", "host": "a.lab.test", "tech": ["nginx", "React"]}
+{"url": "https://evil.test", "host": "evil.test", "tech": ["nginx"]}
+{"url": "https://prod.lab.test", "host": "prod.lab.test", "tech": []}
+"""
+
 
 class FixtureRunner:
     def __init__(self, output):
@@ -100,6 +105,22 @@ class ScannerTest(unittest.TestCase):
     def test_deny_wins_over_wildcard(self):
         self._run("subfinder", "example.test", "prod.lab.test\n")
         self.assertEqual(self._assets(AssetKind.domain), [])
+
+    def test_httpx_writes_url_and_host_assets_with_technologies(self):
+        result, runner = self._run("httpx", "a.lab.test", HTTPX_OUTPUT)
+        self.assertTrue(runner.called)
+        self.assertEqual(
+            runner.argv,
+            ["httpx", "-silent", "-json", "-tech-detect", "-u", "a.lab.test"],
+        )
+        self.assertEqual(self._assets(AssetKind.url), ["https://a.lab.test"])
+        self.assertEqual(self._assets(AssetKind.host), ["a.lab.test"])
+        with self.Session() as session:
+            asset = session.execute(
+                select(Asset).where(Asset.kind == AssetKind.url)
+            ).scalar_one()
+            self.assertEqual(asset.technologies, ["React", "nginx"])
+        self.assertEqual(result.status.value, "completed")
 
 
 if __name__ == "__main__":
