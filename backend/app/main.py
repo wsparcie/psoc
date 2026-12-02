@@ -6,6 +6,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import db
 from app.auth import build_router
 from app.config import Settings
+from app.cve.api import router as cve_router
 from app.findings_api import router as findings_router
 from app.jobs.api import router as jobs_router
 from app.jobs.pipeline_api import router as pipeline_router
@@ -51,6 +52,7 @@ def create_app(settings: Settings | None = None, db_factory=None, tools=None) ->
     app.include_router(findings_router)
     app.include_router(jobs_router)
     app.include_router(pipeline_router)
+    app.include_router(cve_router)
     return app
 
 

@@ -1,0 +1,61 @@
+"""Read-only CVE library API."""
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import status as http_status
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.db import get_session
+from app.models import Cve, Severity
+
+router = APIRouter(prefix="/cves", tags=["cve"])
+
+
+def _cve_dict(row: Cve) -> dict:
+    return {
+        "id": row.id,
+        "cve_id": row.cve_id,
+        "description": row.description,
+        "cvss_score": row.cvss_score,
+        "severity": row.severity.value if row.severity else None,
+        "published": row.published.isoformat() if row.published else None,
+        "modified": row.modified.isoformat() if row.modified else None,
+        "kev": row.kev,
+        "kev_due_date": row.kev_due_date,
+        "epss": row.epss,
+        "epss_percentile": row.epss_percentile,
+    }
+
+
+@router.get("")
+def list_cves(
+    kev: bool | None = None,
+    severity: Severity | None = None,
+    q: str | None = None,
+    limit: int = Query(100, ge=1, le=1000),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    statement = select(Cve)
+    if kev is not None:
+        statement = statement.where(Cve.kev == kev)
+    if severity is not None:
+        statement = statement.where(Cve.severity == severity)
+    if q:
+        like = f"%{q}%"
+        statement = statement.where(
+            or_(Cve.cve_id.ilike(like), Cve.description.ilike(like))
+        )
+    statement = statement.order_by(Cve.cve_id).limit(limit)
+    return [_cve_dict(row) for row in session.execute(statement).scalars().all()]
+
+
+@router.get("/{cve_id}")
+def get_cve(cve_id: str, session: Session = Depends(get_session)) -> dict:
+    row = session.execute(
+        select(Cve).where(Cve.cve_id == cve_id.upper())
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
+        )
+    return _cve_dict(row)
