@@ -20,6 +20,7 @@ class Settings:
     session_max_age: int = 8 * 60 * 60
     login_max_attempts: int = 5
     login_window_seconds: int = 5 * 60
+    database_url: str = "sqlite://"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -34,4 +35,5 @@ class Settings:
             session_max_age=int(os.environ.get("SESSION_MAX_AGE", 8 * 60 * 60)),
             login_max_attempts=int(os.environ.get("LOGIN_MAX_ATTEMPTS", 5)),
             login_window_seconds=int(os.environ.get("LOGIN_WINDOW_SECONDS", 5 * 60)),
+            database_url=os.environ.get("DATABASE_URL", "sqlite://"),
         )

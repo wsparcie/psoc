@@ -35,6 +35,14 @@ There is a single administrator. Set `ADMIN_USERNAME`, an Argon2 hash in
 Failed logins are rate limited per client and username. Every route except `/health`
 and `/auth/login` returns `401` without a valid session.
 
+## API
+
+- `GET/POST /scope`, `PUT/DELETE /scope/{id}` - manage allow/deny scope entries.
+- `POST /scope/check` - normalise a target or return `403` when it is out of scope.
+
+Scope checks are compiled from the stored entries into `app.scope.Scope`, so
+exclusions always win. Denied checks and every mutation write an audit log entry.
+
 ## Test
 
     cd backend && python -m unittest discover -s tests
