@@ -14,6 +14,7 @@ from app.jobs.pipeline_api import router as pipeline_router
 from app.jobs.pipeline import make_executor
 from app.jobs.tools import default_tools
 from app.llm.client import LLMClient
+from app.reports.api import router as reports_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -76,6 +77,7 @@ def create_app(
     app.include_router(risk_router)
     app.include_router(detection_router)
     app.include_router(agents_router)
+    app.include_router(reports_router)
     return app
 
 
