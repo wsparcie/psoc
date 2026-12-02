@@ -136,6 +136,9 @@ keys from the environment (`SHODAN_API_KEY`, `CENSYS_API_ID`/`CENSYS_API_SECRET`
 `POST /ad/import/bloodhound` and `POST /ad/import/pingcastle` import analysis results and
 create findings. These endpoints do not contact AD or any network.
 
+- `POST /password-audit` runs hashcat only for an **approved**, in-scope target. Results are
+  stored encrypted with `AUDIT_ENCRYPTION_KEY`; plaintext is never returned or logged.
+
 ## Frontend
 
     cd frontend

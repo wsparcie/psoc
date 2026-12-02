@@ -373,3 +373,15 @@ class Remediation(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+class PasswordAudit(Base):
+    """A password-audit run. Cracked results are stored encrypted only."""
+
+    __tablename__ = "password_audits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target: Mapped[str] = mapped_column(String(1024))
+    status: Mapped[str] = mapped_column(String(32), default="completed")
+    approved_by: Mapped[str] = mapped_column(String(64))
+    encrypted_results: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

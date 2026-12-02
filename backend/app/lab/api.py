@@ -1,12 +1,22 @@
 """Lab-only import endpoints (imports only; no network or exploitation)."""
 
-from fastapi import APIRouter, Depends, Request
+import os
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import status as http_status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.audit import write_audit
 from app.db import get_session
 from app.lab.ad import import_bloodhound, import_pingcastle
+from app.lab.password_audit import (
+    ApprovalRequired,
+    HashcatCracker,
+    MissingKey,
+    run_audit,
+)
+from app.scope import OutOfScope
 from app.security import actor, client_ip
 
 router = APIRouter(tags=["lab"])
@@ -54,3 +64,56 @@ def pingcastle(
     )
     session.commit()
     return {"imported": count}
+
+
+class PasswordAuditIn(BaseModel):
+    target: str
+    hashes: list[str]
+    approved: bool = False
+
+
+@router.post("/password-audit")
+def password_audit(
+    payload: PasswordAuditIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    key = os.environ.get("AUDIT_ENCRYPTION_KEY")
+    if not key:
+        raise HTTPException(
+            status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AUDIT_ENCRYPTION_KEY is not configured",
+        )
+    cracker = getattr(request.app.state, "password_cracker", None) or HashcatCracker()
+    try:
+        audit, cracked = run_audit(
+            session,
+            target=payload.target,
+            hashes=payload.hashes,
+            approved=payload.approved,
+            approved_by=actor(request),
+            cracker=cracker,
+            key=key,
+        )
+    except ApprovalRequired as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
+    except MissingKey as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except OutOfScope as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN, detail="target not allowed"
+        ) from exc
+    write_audit(
+        session,
+        "password_audit.run",
+        actor(request),
+        target=audit.target,
+        detail={"audit_id": audit.id, "cracked": cracked},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return {"id": audit.id, "status": audit.status, "cracked": cracked}
