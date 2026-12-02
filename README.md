@@ -138,6 +138,8 @@ create findings. These endpoints do not contact AD or any network.
 
 - `POST /password-audit` runs hashcat only for an **approved**, in-scope target. Results are
   stored encrypted with `AUDIT_ENCRYPTION_KEY`; plaintext is never returned or logged.
+- `POST /wifi/import` imports Wi-Fi observations from an external sensor, keeping only SSIDs
+  that are in scope.
 
 ## Frontend
 

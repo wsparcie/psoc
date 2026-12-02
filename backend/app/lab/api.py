@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.audit import write_audit
 from app.db import get_session
 from app.lab.ad import import_bloodhound, import_pingcastle
+from app.lab.wifi import import_networks
 from app.lab.password_audit import (
     ApprovalRequired,
     HashcatCracker,
@@ -117,3 +118,25 @@ def password_audit(
     )
     session.commit()
     return {"id": audit.id, "status": audit.status, "cracked": cracked}
+
+
+class WifiIn(BaseModel):
+    networks: list[dict]
+
+
+@router.post("/wifi/import")
+def wifi_import(
+    payload: WifiIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    counts = import_networks(session, payload.networks)
+    write_audit(
+        session,
+        "wifi.import",
+        actor(request),
+        detail=counts,
+        ip=client_ip(request),
+    )
+    session.commit()
+    return counts
