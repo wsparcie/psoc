@@ -3,3 +3,6 @@ uvicorn==0.34.0
 sqlalchemy==2.0.58
 alembic==1.20.1
 psycopg[binary]==3.2.13
+argon2-cffi==25.1.0
+itsdangerous==2.2.0
+httpx==0.28.1
