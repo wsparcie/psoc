@@ -29,6 +29,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
       - name: unit tests
         run: |
+          apt-get update -qq && apt-get install -y -qq python3-venv >/dev/null
           python3 -m venv /tmp/venv
           /tmp/venv/bin/pip install -q -r backend/requirements.txt
           cd backend && /tmp/venv/bin/python -m unittest discover -s tests -v
