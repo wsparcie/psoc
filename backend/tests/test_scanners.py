@@ -10,7 +10,7 @@ from app.db import Base
 from app.jobs.runner import CompletedProcess
 from app.jobs.scanners import default_tools
 from app.jobs.service import enqueue, run_job
-from app.models import Asset, AssetKind, Scope, ScopeKind
+from app.models import Asset, AssetKind, Finding, FindingStatus, Scope, ScopeKind
 
 SUBFINDER_OUTPUT = """a.lab.test
 b.lab.test
@@ -63,6 +63,10 @@ NMAP_OUTPUT = """<?xml version="1.0"?>
     </ports>
   </host>
 </nmaprun>
+"""
+
+NUCLEI_OUTPUT = """{"template-id": "CVE-2021-0001", "matcher-name": "m1", "info": {"name": "Nginx overflow", "severity": "high", "classification": {"cve-id": ["CVE-2021-0001"], "epss-score": 0.72, "cisa-kev": true}}, "host": "https://a.lab.test", "matched-at": "https://a.lab.test/x"}
+{"template-id": "tech", "matcher-name": "m2", "info": {"name": "Tech", "severity": "info"}, "host": "https://evil.test", "matched-at": "https://evil.test/"}
 """
 
 
@@ -121,6 +125,10 @@ class ScannerTest(unittest.TestCase):
             rows = session.execute(select(Asset).where(Asset.kind == kind)).scalars()
             return sorted(a.value for a in rows)
 
+    def _findings(self):
+        with self.Session() as session:
+            return session.execute(select(Finding)).scalars().all()
+
     def test_subfinder_stores_only_in_scope_names(self):
         result, runner = self._run("subfinder", "example.test", SUBFINDER_OUTPUT)
         self.assertTrue(runner.called)
@@ -138,6 +146,47 @@ class ScannerTest(unittest.TestCase):
         self.assertEqual(runner.stdin, "a.lab.test\n")
         self.assertEqual(self._assets(AssetKind.host), ["192.0.2.10", "a.lab.test"])
         self.assertEqual(result.status.value, "completed")
+
+    def test_nuclei_writes_findings_and_excludes_intrusive(self):
+        result, runner = self._run("nuclei", "a.lab.test", NUCLEI_OUTPUT)
+        self.assertTrue(runner.called)
+        self.assertEqual(
+            runner.argv,
+            [
+                "nuclei",
+                "-jsonl",
+                "-silent",
+                "-target",
+                "a.lab.test",
+                "-etags",
+                "intrusive,dos",
+            ],
+        )
+        findings = self._findings()
+        self.assertEqual(len(findings), 1)
+        finding = findings[0]
+        self.assertEqual(finding.title, "Nginx overflow")
+        self.assertEqual(finding.severity.value, "high")
+        self.assertEqual(finding.cve, "CVE-2021-0001")
+        self.assertTrue(finding.kev)
+        self.assertEqual(finding.location, "https://a.lab.test/x")
+        self.assertEqual(result.status.value, "completed")
+
+    def test_nuclei_deduplicates_repeated_runs(self):
+        self._run("nuclei", "a.lab.test", NUCLEI_OUTPUT)
+        self._run("nuclei", "a.lab.test", NUCLEI_OUTPUT)
+        self.assertEqual(len(self._findings()), 1)
+
+    def test_nuclei_reopens_fixed_finding(self):
+        self._run("nuclei", "a.lab.test", NUCLEI_OUTPUT)
+        with self.Session() as session:
+            finding = session.execute(select(Finding)).scalar_one()
+            finding.status = FindingStatus.fixed
+            session.commit()
+        self._run("nuclei", "a.lab.test", NUCLEI_OUTPUT)
+        findings = self._findings()
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].status, FindingStatus.reopened)
 
     def test_deny_wins_over_wildcard(self):
         self._run("subfinder", "example.test", "prod.lab.test\n")
