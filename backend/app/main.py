@@ -3,15 +3,22 @@
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
+from app import db
 from app.auth import build_router
 from app.config import Settings
+from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, db_factory=None) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
+    app.state.session_factory = (
+        db_factory
+        if db_factory is not None
+        else db.LazySessionFactory(settings.database_url)
+    )
 
     limiter = LoginRateLimiter(settings.login_max_attempts, settings.login_window_seconds)
     app.state.login_limiter = limiter
@@ -34,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(build_router(settings, limiter))
+    app.include_router(scope_router)
     return app
 
 
