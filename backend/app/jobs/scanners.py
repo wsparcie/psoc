@@ -5,6 +5,7 @@ current scope before it is stored as a scannable asset.
 """
 
 import ipaddress
+import json
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -50,6 +51,35 @@ def store_in_scope(session: Session, pairs) -> list[str]:
     return stored
 
 
+def _check(policy, value: str) -> str | None:
+    try:
+        return policy.check(value)
+    except OutOfScope:
+        return None
+
+
+def _httpx_parse(session: Session, job: Job, output: str) -> None:
+    policy = policy_from_session(session)
+    for line in output.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        url = str(data.get("url") or "").strip()
+        host = str(data.get("host") or "").strip()
+        tech = data.get("tech") or []
+        if url and _check(policy, url):
+            asset = _upsert_asset(session, AssetKind.url, url)
+            if isinstance(tech, list):
+                asset.technologies = sorted({str(t) for t in tech})
+        if host and _check(policy, host):
+            _upsert_asset(session, AssetKind.host, host)
+    session.commit()
+
+
 def _subfinder_parse(session: Session, job: Job, output: str) -> None:
     names = [line.strip() for line in output.splitlines() if line.strip()]
     store_in_scope(session, [(AssetKind.domain, name) for name in names])
@@ -83,5 +113,17 @@ def default_tools() -> dict[str, ToolSpec]:
             argv=lambda job: ["dnsx", "-silent", "-a", "-resp"],
             parse=_dnsx_parse,
             stdin=lambda job: job.target + "\n",
+        ),
+        "httpx": ToolSpec(
+            name="httpx",
+            argv=lambda job: [
+                "httpx",
+                "-silent",
+                "-json",
+                "-tech-detect",
+                "-u",
+                job.target,
+            ],
+            parse=_httpx_parse,
         ),
     }
