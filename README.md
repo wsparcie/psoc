@@ -39,6 +39,10 @@ and `/auth/login` returns `401` without a valid session.
 
 - `GET/POST /scope`, `PUT/DELETE /scope/{id}` - manage allow/deny scope entries.
 - `POST /scope/check` - normalise a target or return `403` when it is out of scope.
+- `GET /findings` - list/filter findings (`severity`, `status`, `asset_id`, `cve`, `kev`, `q`).
+- `GET /findings/{id}` - detail with status history.
+- `POST /findings/import` - deduplicate by fingerprint; a `fixed` finding seen again becomes `reopened`.
+- `POST /findings/{id}/status` - change status, recording history and an audit entry.
 
 Scope checks are compiled from the stored entries into `app.scope.Scope`, so
 exclusions always win. Denied checks and every mutation write an audit log entry.
