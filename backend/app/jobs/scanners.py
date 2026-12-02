@@ -8,10 +8,10 @@ import ipaddress
 import json
 import xml.etree.ElementTree as ET
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.jobs.tools import ToolSpec
+from app.jobs.tools import ToolPreconditionError, ToolSpec
 from app.findings_store import make_fingerprint, upsert_finding
 from app.models import Asset, AssetKind, Job, Severity, utcnow
 from app.scope import OutOfScope
@@ -312,6 +312,99 @@ def _ffuf_argv(job: Job) -> list[str]:
     ]
 
 
+
+def _severity_from_score(score: float | None) -> Severity:
+    if score is None:
+        return Severity.info
+    if score >= 9.0:
+        return Severity.critical
+    if score >= 7.0:
+        return Severity.high
+    if score >= 4.0:
+        return Severity.medium
+    if score > 0:
+        return Severity.low
+    return Severity.info
+
+
+def _wordpress_detected(session: Session, target: str) -> bool:
+    prefixes = [f"https://{target}/", f"http://{target}/"]
+    values = [target, f"https://{target}", f"http://{target}"]
+    rows = session.execute(
+        select(Asset).where(
+            or_(
+                Asset.value.in_(values),
+                Asset.value.like(prefixes[0] + "%"),
+                Asset.value.like(prefixes[1] + "%"),
+            )
+        )
+    ).scalars().all()
+    for asset in rows:
+        for tech in asset.technologies or []:
+            if str(tech).lower() in ("wordpress", "wp"):
+                return True
+    return False
+
+
+def _require_wordpress(session: Session, job: Job) -> None:
+    if not _wordpress_detected(session, job.target):
+        raise ToolPreconditionError("target is not detected as WordPress")
+
+
+def _wpscan_argv(job: Job) -> list[str]:
+    return [
+        "wpscan",
+        "--url",
+        _base_url(job.target),
+        "--format",
+        "json",
+        "--no-banner",
+        "--disable-tls-checks",
+    ]
+
+
+def _wpscan_parse(session: Session, job: Job, output: str) -> None:
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError as exc:
+        raise ValueError("invalid wpscan JSON") from exc
+
+    policy = policy_from_session(session)
+    normalized = _check(policy, job.target)
+    if normalized is None:
+        return
+    asset = _upsert_asset(session, AssetKind.host, normalized)
+
+    vulnerabilities = list((data.get("version") or {}).get("vulnerabilities") or [])
+    for section in ("plugins", "themes"):
+        for item in (data.get(section) or {}).values():
+            vulnerabilities.extend(item.get("vulnerabilities") or [])
+
+    for vuln in vulnerabilities:
+        title = str(vuln.get("title") or "WPScan finding")
+        references = vuln.get("references") or {}
+        cve = references.get("cve")
+        if isinstance(cve, list):
+            cve = cve[0] if cve else None
+        cve = str(cve) if cve else None
+        cvss = (vuln.get("cvss") or {}).get("score")
+        try:
+            score = float(cvss) if cvss is not None else None
+        except (TypeError, ValueError):
+            score = None
+        fingerprint = make_fingerprint("wpscan", title, cve or "", normalized)
+        upsert_finding(
+            session,
+            fingerprint=fingerprint,
+            title=title,
+            severity=_severity_from_score(score),
+            asset=asset,
+            cve=cve,
+            location=normalized,
+        )
+    session.commit()
+
+
 def default_tools() -> dict[str, ToolSpec]:
     return {
         "subfinder": ToolSpec(
@@ -361,5 +454,11 @@ def default_tools() -> dict[str, ToolSpec]:
             name="ffuf",
             argv=_ffuf_argv,
             parse=_ffuf_parse,
+        ),
+        "wpscan": ToolSpec(
+            name="wpscan",
+            argv=_wpscan_argv,
+            parse=_wpscan_parse,
+            precondition=_require_wordpress,
         ),
     }
