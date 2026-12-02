@@ -10,6 +10,7 @@ from app.config import Settings
 from app.cve.api import router as cve_router
 from app.findings_api import router as findings_router
 from app.intel.api import router as intel_router
+from app.lab.api import router as lab_router
 from app.jobs.api import router as jobs_router
 from app.jobs.pipeline_api import router as pipeline_router
 from app.jobs.pipeline import make_executor
@@ -82,6 +83,7 @@ def create_app(
     app.include_router(agents_router)
     app.include_router(reports_router)
     app.include_router(intel_router)
+    app.include_router(lab_router)
     return app
 
 

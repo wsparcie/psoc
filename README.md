@@ -131,6 +131,11 @@ Set `UPSTREAM_PROXY` (e.g. `http://127.0.0.1:8080`) to route web tools (`httpx`,
 keys from the environment (`SHODAN_API_KEY`, `CENSYS_API_ID`/`CENSYS_API_SECRET`,
 `ZOOMEYE_API_KEY`). Open ports are stored as service assets; a missing key returns 503.
 
+## Lab modules (import only)
+
+`POST /ad/import/bloodhound` and `POST /ad/import/pingcastle` import analysis results and
+create findings. These endpoints do not contact AD or any network.
+
 ## Frontend
 
     cd frontend
