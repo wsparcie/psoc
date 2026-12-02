@@ -62,6 +62,13 @@ cancellation and streams logs over SSE:
 Available tools so far: `subfinder`, `dnsx`, `httpx`, `naabu`, `nmap`, `nuclei`, `katana`, `ffuf`, `wpscan` (only when WordPress is detected). Discovered names are re-checked against
 scope before they are stored as assets.
 
+## Pipeline and scheduling
+
+`POST /pipeline/run {"seed": "example.test"}` runs subfinder -> dnsx -> httpx ->
+naabu -> nmap -> nuclei and returns a diff (`new`, `reopened`, `fixed`) against
+the previous run. `GET/POST /schedules`, `DELETE /schedules/{id}` manage periodic
+runs; `python -m app.jobs.scheduler` executes due schedules.
+
 ## Frontend
 
     cd frontend
