@@ -8,6 +8,7 @@ from app.auth import build_router
 from app.config import Settings
 from app.findings_api import router as findings_router
 from app.jobs.api import router as jobs_router
+from app.jobs.pipeline_api import router as pipeline_router
 from app.jobs.tools import default_tools
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None, db_factory=None, tools=None) ->
     app.include_router(scope_router)
     app.include_router(findings_router)
     app.include_router(jobs_router)
+    app.include_router(pipeline_router)
     return app
 
 
