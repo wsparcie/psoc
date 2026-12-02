@@ -44,23 +44,28 @@ def enqueue(
     change between enqueue and execution still blocks a now-out-of-scope job.
     """
     tools = tools if tools is not None else default_tools()
-    if tool not in tools:
+    spec = tools.get(tool)
+    if spec is None:
         raise UnknownTool(tool)
 
-    policy = policy_from_session(session)
-    try:
-        host = policy.check(target)
-    except OutOfScope:
-        write_audit(
-            session,
-            "job.enqueue.denied",
-            actor,
-            target=target,
-            detail={"tool": tool},
-            ip=ip,
-        )
-        session.commit()
-        raise
+    if spec.requires_scope:
+        try:
+            host = policy_from_session(session).check(target)
+        except OutOfScope:
+            write_audit(
+                session,
+                "job.enqueue.denied",
+                actor,
+                target=target,
+                detail={"tool": tool},
+                ip=ip,
+            )
+            session.commit()
+            raise
+    else:
+        host = target.strip()
+        if not host:
+            raise UnknownTool(tool)
 
     job = Job(
         tool=tool,
@@ -69,7 +74,6 @@ def enqueue(
         status=ScanStatus.pending,
         timeout_seconds=timeout_seconds,
     )
-    spec = tools[tool]
     if spec.precondition is not None:
         try:
             spec.precondition(session, job)
@@ -126,23 +130,6 @@ def run_job(
         if job is None or job.status in TERMINAL:
             return job
 
-        try:
-            policy_from_session(session).check(job.target)
-        except OutOfScope:
-            job.status = ScanStatus.cancelled
-            job.error = "target out of scope"
-            job.finished_at = _now()
-            _log(session, job, "info", "refused: target out of scope")
-            write_audit(
-                session,
-                "job.refused",
-                "worker",
-                target=job.target,
-                detail={"id": job.id, "tool": job.tool},
-            )
-            session.commit()
-            return job
-
         spec = tools.get(job.tool)
         if spec is None:
             job.status = ScanStatus.failed
@@ -150,6 +137,24 @@ def run_job(
             job.finished_at = _now()
             session.commit()
             return job
+
+        if spec.requires_scope:
+            try:
+                policy_from_session(session).check(job.target)
+            except OutOfScope:
+                job.status = ScanStatus.cancelled
+                job.error = "target out of scope"
+                job.finished_at = _now()
+                _log(session, job, "info", "refused: target out of scope")
+                write_audit(
+                    session,
+                    "job.refused",
+                    "worker",
+                    target=job.target,
+                    detail={"id": job.id, "tool": job.tool},
+                )
+                session.commit()
+                return job
 
         if spec.precondition is not None:
             try:
@@ -165,6 +170,8 @@ def run_job(
         job.status = ScanStatus.running
         job.started_at = _now()
         session.commit()
+        if spec.redact_logs:
+            _log(session, job, "info", "output suppressed to avoid storing secrets")
 
         cancel_state = {"cancelled": False}
 
@@ -182,7 +189,11 @@ def run_job(
             result = runner.run(
                 spec.argv(job),
                 timeout=job.timeout_seconds,
-                on_line=lambda stream, message: _log(session, job, stream, message),
+                on_line=(
+                    (lambda stream, message: None)
+                    if spec.redact_logs
+                    else (lambda stream, message: _log(session, job, stream, message))
+                ),
                 should_cancel=should_cancel,
                 **extra,
             )
