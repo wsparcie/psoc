@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.jobs.proxy import proxy_args
 from app.jobs.tools import ToolPreconditionError, ToolSpec
 from app.findings_store import make_fingerprint, upsert_finding
 from app.models import Asset, AssetKind, Job, Severity, utcnow
@@ -257,7 +258,7 @@ def _nuclei_argv(job: Job) -> list[str]:
         job.target,
         "-etags",
         "intrusive,dos",
-    ]
+    ] + proxy_args("-proxy")
 
 
 
@@ -278,7 +279,14 @@ def _katana_parse(session: Session, job: Job, output: str) -> None:
 
 
 def _katana_argv(job: Job) -> list[str]:
-    return ["katana", "-silent", "-u", _base_url(job.target), "-rl", "50"]
+    return [
+        "katana",
+        "-silent",
+        "-u",
+        _base_url(job.target),
+        "-rl",
+        "50",
+    ] + proxy_args("-proxy")
 
 
 def _ffuf_parse(session: Session, job: Job, output: str) -> None:
@@ -310,7 +318,7 @@ def _ffuf_argv(job: Job) -> list[str]:
         "50",
         "-mc",
         "200,204,301,302,401,403",
-    ]
+    ] + proxy_args("-x")
 
 
 
@@ -564,7 +572,8 @@ def default_tools() -> dict[str, ToolSpec]:
                 "-tech-detect",
                 "-u",
                 job.target,
-            ],
+            ]
+            + proxy_args("-proxy"),
             parse=_httpx_parse,
         ),
         "naabu": ToolSpec(
