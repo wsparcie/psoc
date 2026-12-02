@@ -271,3 +271,5 @@ class Alert(Base):
     )
     event_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    asset: Mapped["Asset | None"] = relationship()
