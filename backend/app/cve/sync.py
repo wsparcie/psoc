@@ -55,6 +55,11 @@ def parse_nvd(payload: dict) -> list[dict]:
                 score = cvss.get("baseScore")
                 severity = cvss.get("baseSeverity") or entries[0].get("baseSeverity")
                 break
+        references = [
+            ref.get("url")
+            for ref in cve.get("references", [])
+            if isinstance(ref, dict) and ref.get("url")
+        ]
         results.append(
             {
                 "cve_id": cve_id,
@@ -63,6 +68,7 @@ def parse_nvd(payload: dict) -> list[dict]:
                 "severity": severity,
                 "published": _parse_dt(cve.get("published")),
                 "modified": _parse_dt(cve.get("lastModified")),
+                "references": references,
             }
         )
     return results
@@ -130,6 +136,7 @@ def sync(
             row.severity = _parse_severity(data["severity"])
             row.published = data["published"]
             row.modified = data["modified"]
+            row.references = data["references"]
 
         row.kev = cve_id in kev
         row.kev_due_date = kev.get(cve_id)

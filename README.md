@@ -79,6 +79,8 @@ the network sync is a manual CLI that is never run by the tests:
     python -m app.cve.fetch     # NVD + KEV + EPSS -> database
 
 `GET /cves` (filters `kev`, `severity`, `q`) and `GET /cves/{id}` expose the library.
+`POST /cves/match` matches CVEs to asset technologies and creates prioritised findings
+(KEV first, then EPSS/severity); references are linked but exploit code is never executed.
 
 ## Frontend
 
