@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.audit import write_audit
 from app.db import get_session
+from app.findings_store import upsert_finding
 from app.models import (
     Asset,
     AssetKind,
@@ -127,20 +128,6 @@ def _resolve_asset(session: Session, payload: FindingImport) -> tuple[Asset | No
     return None, "", ""
 
 
-def _apply(payload: FindingImport, finding: Finding, asset: Asset | None) -> None:
-    if asset is not None:
-        finding.asset = asset
-    finding.title = payload.title
-    finding.severity = payload.severity
-    finding.cve = payload.cve
-    finding.epss = payload.epss
-    finding.kev = payload.kev
-    finding.location = payload.location
-    finding.reproduction = payload.reproduction
-    finding.impact = payload.impact
-    finding.remediation = payload.remediation
-
-
 @router.get("")
 def list_findings(
     severity: Severity | None = None,
@@ -179,7 +166,7 @@ def import_finding(
     payload: FindingImport,
     request: Request,
     session: Session = Depends(get_session),
-) -> dict:
+):
     asset, asset_kind, asset_value = _resolve_asset(session, payload)
     fingerprint = _fingerprint(payload, asset_kind, asset_value)
     if not fingerprint:
@@ -188,50 +175,37 @@ def import_finding(
             detail="fingerprint required",
         )
 
-    existing = session.execute(
-        select(Finding).where(Finding.fingerprint == fingerprint)
-    ).scalar_one_or_none()
-
-    if existing is None:
-        finding = Finding(fingerprint=fingerprint, status=FindingStatus.new)
-        _apply(payload, finding, asset)
-        finding.history.append(
-            FindingHistory(old_status=None, new_status=FindingStatus.new)
-        )
-        session.add(finding)
-        write_audit(
-            session,
-            "finding.import",
-            actor(request),
-            target=fingerprint,
-            detail={"created": True},
-            ip=client_ip(request),
-        )
-        session.commit()
-        session.refresh(finding)
-        return JSONResponse(
-            status_code=http_status.HTTP_201_CREATED,
-            content=_finding_dict(finding, include_history=True),
-        )
-
-    was_fixed = existing.status == FindingStatus.fixed
-    _apply(payload, existing, asset)
-    if was_fixed:
-        existing.status = FindingStatus.reopened
-        existing.history.append(
-            FindingHistory(old_status=FindingStatus.fixed, new_status=FindingStatus.reopened)
-        )
+    finding, created, reopened = upsert_finding(
+        session,
+        fingerprint=fingerprint,
+        title=payload.title,
+        severity=payload.severity,
+        asset=asset,
+        cve=payload.cve,
+        epss=payload.epss,
+        kev=payload.kev,
+        location=payload.location,
+        reproduction=payload.reproduction,
+        impact=payload.impact,
+        remediation=payload.remediation,
+    )
     write_audit(
         session,
         "finding.import",
         actor(request),
         target=fingerprint,
-        detail={"created": False, "reopened": was_fixed},
+        detail={"created": created, "reopened": reopened},
         ip=client_ip(request),
     )
     session.commit()
-    session.refresh(existing)
-    return _finding_dict(existing, include_history=True)
+    session.refresh(finding)
+
+    if created:
+        return JSONResponse(
+            status_code=http_status.HTTP_201_CREATED,
+            content=_finding_dict(finding, include_history=True),
+        )
+    return _finding_dict(finding, include_history=True)
 
 
 @router.get("/stats")

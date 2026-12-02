@@ -12,7 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.jobs.tools import ToolSpec
-from app.models import Asset, AssetKind, Job, utcnow
+from app.findings_store import make_fingerprint, upsert_finding
+from app.models import Asset, AssetKind, Job, Severity, utcnow
 from app.scope import OutOfScope
 from app.scope_store import policy_from_session
 
@@ -173,6 +174,91 @@ def _nmap_argv(job: Job) -> list[str]:
     return ["nmap", "-sV", "-oX", "-", job.target]
 
 
+
+def _nuclei_parse(session: Session, job: Job, output: str) -> None:
+    policy = policy_from_session(session)
+    for line in output.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        info = data.get("info") or {}
+        template = str(
+            data.get("template-id") or data.get("templateID") or data.get("template") or ""
+        )
+        matched = str(
+            data.get("matched-at") or data.get("matched") or data.get("host") or ""
+        ).strip()
+        host = str(data.get("host") or "").strip()
+        target = matched or host
+        if not target:
+            continue
+
+        normalized = _check(policy, target)
+        if normalized is None and host:
+            normalized = _check(policy, host)
+            target = host
+        if normalized is None:
+            continue
+
+        if target.startswith("http://") or target.startswith("https://"):
+            asset = _upsert_asset(session, AssetKind.url, target)
+        else:
+            asset = _upsert_asset(session, AssetKind.host, normalized)
+
+        title = str(info.get("name") or template or "nuclei finding")
+        severity_name = str(info.get("severity") or "info").lower()
+        severity = Severity.__members__.get(severity_name, Severity.info)
+
+        classification = info.get("classification") or {}
+        cve = classification.get("cve-id")
+        if isinstance(cve, list):
+            cve = cve[0] if cve else None
+        cve = str(cve) if cve else None
+        epss_raw = classification.get("epss-score")
+        try:
+            epss = float(epss_raw) if epss_raw is not None else None
+        except (TypeError, ValueError):
+            epss = None
+        kev_flag = classification.get("cisa-kev")
+        if isinstance(kev_flag, str):
+            kev = kev_flag.strip().lower() in ("true", "yes", "1")
+        else:
+            kev = bool(kev_flag)
+
+        fingerprint = make_fingerprint(
+            template, data.get("matcher-name"), target, title
+        )
+        upsert_finding(
+            session,
+            fingerprint=fingerprint,
+            title=title,
+            severity=severity,
+            asset=asset,
+            cve=cve,
+            epss=epss,
+            kev=kev,
+            location=target,
+        )
+    session.commit()
+
+
+def _nuclei_argv(job: Job) -> list[str]:
+    # Intrusive and denial-of-service templates are excluded by default.
+    return [
+        "nuclei",
+        "-jsonl",
+        "-silent",
+        "-target",
+        job.target,
+        "-etags",
+        "intrusive,dos",
+    ]
+
+
 def default_tools() -> dict[str, ToolSpec]:
     return {
         "subfinder": ToolSpec(
@@ -207,5 +293,10 @@ def default_tools() -> dict[str, ToolSpec]:
             name="nmap",
             argv=_nmap_argv,
             parse=_nmap_parse,
+        ),
+        "nuclei": ToolSpec(
+            name="nuclei",
+            argv=_nuclei_argv,
+            parse=_nuclei_parse,
         ),
     }
