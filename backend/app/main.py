@@ -9,6 +9,7 @@ from app.auth import build_router
 from app.config import Settings
 from app.cve.api import router as cve_router
 from app.findings_api import router as findings_router
+from app.intel.api import router as intel_router
 from app.jobs.api import router as jobs_router
 from app.jobs.pipeline_api import router as pipeline_router
 from app.jobs.pipeline import make_executor
@@ -27,6 +28,7 @@ def create_app(
     llm=None,
     verifier_executor=None,
     remediation_vcs=None,
+    intel_fetcher=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
@@ -48,6 +50,7 @@ def create_app(
         app.state.session_factory, tools=app.state.tools
     )
     app.state.remediation_vcs = remediation_vcs
+    app.state.intel_fetcher = intel_fetcher
 
     # AuthMiddleware must be inside SessionMiddleware so the session is already
     # loaded when the guard runs. Starlette wraps the last-added middleware
@@ -78,6 +81,7 @@ def create_app(
     app.include_router(detection_router)
     app.include_router(agents_router)
     app.include_router(reports_router)
+    app.include_router(intel_router)
     return app
 
 
