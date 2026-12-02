@@ -59,7 +59,7 @@ cancellation and streams logs over SSE:
 - `GET /jobs/{id}/logs` - stored log lines as JSON
 - `GET /jobs/{id}/events` - live Server-Sent Events stream
 
-Available tools so far: `subfinder`, `dnsx`, `httpx`, `naabu`, `nmap`, `nuclei`, `katana`, `ffuf`, `wpscan` (only when WordPress is detected), `gitleaks`, `trufflehog`.
+Available tools so far: `subfinder`, `dnsx`, `httpx`, `naabu`, `nmap`, `nuclei`, `katana`, `ffuf`, `wpscan` (only when WordPress is detected), `gitleaks`, `trufflehog`, `zap`.
 Secrets are stored only as a SHA-256 fingerprint and a masked preview; the raw value is
 never stored or logged, and online verification is off by default. Discovered names are re-checked against
 scope before they are stored as assets.

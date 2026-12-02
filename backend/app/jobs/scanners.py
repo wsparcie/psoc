@@ -481,6 +481,67 @@ def _trufflehog_argv(job: Job) -> list[str]:
     ]
 
 
+
+def _severity_from_riskcode(code) -> Severity:
+    return {
+        "3": Severity.high,
+        "2": Severity.medium,
+        "1": Severity.low,
+        "0": Severity.info,
+    }.get(str(code), Severity.info)
+
+
+def _zap_parse(session: Session, job: Job, output: str) -> None:
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError as exc:
+        raise ValueError("invalid ZAP JSON") from exc
+
+    policy = policy_from_session(session)
+    sites = data.get("site") or []
+    if isinstance(sites, dict):
+        sites = [sites]
+
+    for site in sites:
+        for alert in site.get("alerts") or []:
+            name = str(alert.get("name") or "ZAP alert")
+            severity = _severity_from_riskcode(alert.get("riskcode"))
+            description = alert.get("desc")
+            solution = alert.get("solution")
+            instances = alert.get("instances") or [{}]
+            for instance in instances:
+                uri = str(instance.get("uri") or site.get("@name") or job.target)
+                if _check(policy, uri) is None:
+                    continue
+                asset = (
+                    _upsert_asset(session, AssetKind.url, uri)
+                    if uri.startswith(("http://", "https://"))
+                    else None
+                )
+                upsert_finding(
+                    session,
+                    fingerprint=make_fingerprint("zap", name, uri),
+                    title=name,
+                    severity=severity,
+                    asset=asset,
+                    location=uri,
+                    reproduction=instance.get("evidence") or description,
+                    remediation=solution,
+                )
+    session.commit()
+
+
+def _zap_argv(job: Job) -> list[str]:
+    return [
+        "zap-baseline.py",
+        "-t",
+        _base_url(job.target),
+        "-J",
+        "/dev/stdout",
+        "-I",
+    ]
+
+
 def default_tools() -> dict[str, ToolSpec]:
     return {
         "subfinder": ToolSpec(
@@ -550,5 +611,10 @@ def default_tools() -> dict[str, ToolSpec]:
             parse=_trufflehog_parse,
             requires_scope=False,
             redact_logs=True,
+        ),
+        "zap": ToolSpec(
+            name="zap",
+            argv=_zap_argv,
+            parse=_zap_parse,
         ),
     }
