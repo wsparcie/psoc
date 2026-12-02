@@ -354,3 +354,22 @@ class VerificationStep(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     run: Mapped["VerificationRun"] = relationship(back_populates="steps")
+
+class Remediation(Base):
+    """A remediation patch opened as a pull request; never merged automatically."""
+
+    __tablename__ = "remediations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    finding_id: Mapped[int] = mapped_column(
+        ForeignKey("findings.id", ondelete="CASCADE"), index=True
+    )
+    branch: Mapped[str] = mapped_column(String(255))
+    pr_url: Mapped[str | None] = mapped_column(String(2048))
+    patch: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(32), default="pr_open")
+    retest_result: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
