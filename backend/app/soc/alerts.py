@@ -1,0 +1,96 @@
+"""Shared alert normalization and idempotent ingestion."""
+
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Alert, Severity, utcnow
+
+
+def severity_from_level(level) -> Severity:
+    try:
+        level = int(level)
+    except (TypeError, ValueError):
+        return Severity.info
+    if level >= 12:
+        return Severity.critical
+    if level >= 8:
+        return Severity.high
+    if level >= 4:
+        return Severity.medium
+    if level >= 1:
+        return Severity.low
+    return Severity.info
+
+
+def parse_time(value) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def upsert_alert(
+    session: Session,
+    *,
+    source: str,
+    external_id: str,
+    title: str,
+    severity: Severity,
+    rule_id: str | None = None,
+    description: str | None = None,
+    host: str | None = None,
+    source_ip: str | None = None,
+    dest_ip: str | None = None,
+    mitre: list | None = None,
+    event_time: datetime | None = None,
+) -> tuple[Alert, bool]:
+    existing = session.execute(
+        select(Alert).where(
+            Alert.source == source, Alert.external_id == external_id
+        )
+    ).scalar_one_or_none()
+
+    if existing is None:
+        alert = Alert(
+            source=source,
+            external_id=external_id,
+            rule_id=rule_id,
+            title=title,
+            description=description,
+            severity=severity,
+            host=host,
+            source_ip=source_ip,
+            dest_ip=dest_ip,
+            mitre=mitre or [],
+            event_time=event_time,
+        )
+        session.add(alert)
+        return alert, True
+
+    existing.rule_id = rule_id
+    existing.title = title
+    existing.description = description
+    existing.severity = severity
+    existing.host = host
+    existing.source_ip = source_ip
+    existing.dest_ip = dest_ip
+    existing.mitre = mitre or []
+    existing.event_time = event_time
+    existing.ingested_at = utcnow()
+    return existing, False
+
+
+def ingest(session: Session, records: list[dict]) -> int:
+    count = 0
+    for record in records:
+        upsert_alert(session, **record)
+        count += 1
+    session.commit()
+    return count

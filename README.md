@@ -82,6 +82,14 @@ the network sync is a manual CLI that is never run by the tests:
 `POST /cves/match` matches CVEs to asset technologies and creates prioritised findings
 (KEV first, then EPSS/severity); references are linked but exploit code is never executed.
 
+## SOC alerts
+
+Alerts are normalized into one table with a unique `(source, external_id)`:
+
+- `POST /alerts/ingest/wazuh` - ingest Wazuh alert JSON (read-only API user; the fetch
+  helper is a manual CLI path and is never used by tests).
+- `GET /alerts` - list/filter by `source`, `severity`, `host`.
+
 ## Frontend
 
     cd frontend

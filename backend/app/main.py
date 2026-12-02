@@ -13,6 +13,7 @@ from app.jobs.pipeline_api import router as pipeline_router
 from app.jobs.tools import default_tools
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
+from app.soc.api import router as alerts_router
 
 
 def create_app(settings: Settings | None = None, db_factory=None, tools=None) -> FastAPI:
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None, db_factory=None, tools=None) ->
     app.include_router(jobs_router)
     app.include_router(pipeline_router)
     app.include_router(cve_router)
+    app.include_router(alerts_router)
     return app
 
 
