@@ -385,3 +385,17 @@ class PasswordAudit(Base):
     approved_by: Mapped[str] = mapped_column(String(64))
     encrypted_results: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class WifiObservation(Base):
+    """A Wi-Fi observation imported from an external sensor for an owned SSID."""
+
+    __tablename__ = "wifi_observations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ssid: Mapped[str] = mapped_column(String(255), index=True)
+    bssid: Mapped[str | None] = mapped_column(String(64))
+    encryption: Mapped[str | None] = mapped_column(String(64))
+    channel: Mapped[int | None] = mapped_column(Integer)
+    signal: Mapped[int | None] = mapped_column(Integer)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
