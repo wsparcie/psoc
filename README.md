@@ -94,6 +94,12 @@ Alerts are normalized into one table with a unique `(source, external_id)`:
 - `GET/POST /detections`, `POST /detections/{id}/run` - MITRE ATT&CK-mapped detection tests.
   A run requires an explicitly approved, `safe` test and only checks ingested alerts; it never attacks a target.
 
+## LLM client
+
+`app/llm/client.py` talks to an OpenAI-compatible gateway, selects a model per feature
+(`LLM_MODEL` default, `LLM_MODEL_<FEATURE>` overrides), redacts secret-shaped text before
+sending, and charges every response against `LLM_TOKEN_BUDGET`. It never uses a free tier.
+
 ## Frontend
 
     cd frontend
