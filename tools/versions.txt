@@ -1,0 +1,11 @@
+# Scanner binary versions (pinned in scripts/install-tools.sh)
+subfinder   v2.17.0
+dnsx        v1.3.1
+naabu       v2.8.0
+katana      v1.9.0
+httpx       v1.13.0
+nuclei      v3.11.1
+ffuf        v2.1.0
+gitleaks    v8.30.1
+trufflehog  v3.100.1
+nmap        7.94SVN (apt)

@@ -143,6 +143,15 @@ create findings. These endpoints do not contact AD or any network.
 - `POST /binary/import/capa` and `POST /binary/import/yara` import recorded binary-analysis
   results (`app/lab/binary.ghidra_argv` builds the Ghidra headless argv for a no-network container).
 
+## Scanner runtime
+
+The workers run the real binaries listed in `tools/versions.txt`; install them with
+`scripts/install-tools.sh` (Go + apt). A non-unit end-to-end check that runs `gitleaks`
+and `nmap` against local, in-scope targets is in `scripts/smoke_scanners.py`.
+
+The remediation agent uses a real Gitea client (`app/agents/vcs.py`) when `GITEA_TOKEN`
+and `REPO_URL` are set; otherwise the VCS remains unconfigured and the endpoint returns 503.
+
 ## Frontend
 
     cd frontend
