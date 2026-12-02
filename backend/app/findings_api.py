@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi import status as http_status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.audit import write_audit
@@ -232,6 +232,26 @@ def import_finding(
     session.commit()
     session.refresh(existing)
     return _finding_dict(existing, include_history=True)
+
+
+@router.get("/stats")
+def finding_stats(session: Session = Depends(get_session)) -> dict:
+    by_severity = dict(
+        session.execute(
+            select(Finding.severity, func.count()).group_by(Finding.severity)
+        ).all()
+    )
+    by_status = dict(
+        session.execute(
+            select(Finding.status, func.count()).group_by(Finding.status)
+        ).all()
+    )
+    total = session.execute(select(func.count()).select_from(Finding)).scalar_one()
+    return {
+        "total": total,
+        "by_severity": {s.value: by_severity.get(s, 0) for s in Severity},
+        "by_status": {s.value: by_status.get(s, 0) for s in FindingStatus},
+    }
 
 
 @router.get("/{finding_id}")

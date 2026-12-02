@@ -47,6 +47,16 @@ and `/auth/login` returns `401` without a valid session.
 Scope checks are compiled from the stored entries into `app.scope.Scope`, so
 exclusions always win. Denied checks and every mutation write an audit log entry.
 
+## Frontend
+
+    cd frontend
+    npm ci
+    npm run dev    # http://localhost:5173, proxies the API to 127.0.0.1:8000
+    npm run build  # production build in frontend/dist
+
+The production build injects a strict Content-Security-Policy (no `unsafe-inline`
+or `unsafe-eval`) and the UI never uses `dangerouslySetInnerHTML`.
+
 ## Test
 
     cd backend && python -m unittest discover -s tests

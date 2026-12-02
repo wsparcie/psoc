@@ -103,6 +103,14 @@ class AuthTest(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 401)
 
+    def test_strict_security_headers(self):
+        response = make_client().get("/health")
+        csp = response.headers.get("content-security-policy", "")
+        self.assertIn("script-src 'self'", csp)
+        self.assertNotIn("unsafe-inline", csp)
+        self.assertNotIn("unsafe-eval", csp)
+        self.assertEqual(response.headers.get("x-content-type-options"), "nosniff")
+
     def test_missing_admin_hash_fails_closed(self):
         settings = Settings(
             admin_username="admin",
