@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Alert, Severity, utcnow
+from app.models import Alert, Asset, Severity, utcnow
 
 
 def severity_from_level(level) -> Severity:
@@ -87,10 +87,25 @@ def upsert_alert(
     return existing, False
 
 
+def correlate_alert(session: Session, alert: Alert) -> Asset | None:
+    """Attach an alert to a known asset by host/ip when possible."""
+    for candidate in (alert.host, alert.dest_ip, alert.source_ip):
+        if not candidate:
+            continue
+        asset = session.execute(
+            select(Asset).where(Asset.value == candidate)
+        ).scalar_one_or_none()
+        if asset is not None:
+            alert.asset_id = asset.id
+            return asset
+    return None
+
+
 def ingest(session: Session, records: list[dict]) -> int:
     count = 0
     for record in records:
-        upsert_alert(session, **record)
+        alert, _created = upsert_alert(session, **record)
+        correlate_alert(session, alert)
         count += 1
     session.commit()
     return count

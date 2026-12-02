@@ -10,6 +10,7 @@ from app.db import get_session
 from app.models import Alert, Severity
 from app.security import actor, client_ip
 from app.soc.alerts import ingest
+from app.soc.risk import risk_scores
 from app.soc.suricata import parse_suricata
 from app.soc.wazuh import parse_wazuh
 
@@ -99,3 +100,11 @@ def list_alerts(
         statement = statement.where(Alert.host == host)
     statement = statement.order_by(Alert.id.desc()).limit(limit)
     return [_alert_dict(alert) for alert in session.execute(statement).scalars().all()]
+
+
+risk_router = APIRouter(prefix="/risk", tags=["soc"])
+
+
+@risk_router.get("")
+def get_risk(session: Session = Depends(get_session)) -> list[dict]:
+    return risk_scores(session)

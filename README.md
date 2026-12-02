@@ -90,6 +90,7 @@ Alerts are normalized into one table with a unique `(source, external_id)`:
   helper is a manual CLI path and is never used by tests).
 - `POST /alerts/ingest/suricata` - ingest Suricata EVE alert objects (non-alert events ignored).
 - `GET /alerts` - list/filter by `source`, `severity`, `host`.
+- `GET /risk` - per-host risk score combining correlated alerts and findings.
 
 ## Frontend
 
