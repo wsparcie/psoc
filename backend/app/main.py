@@ -30,6 +30,7 @@ def create_app(
     verifier_executor=None,
     remediation_vcs=None,
     intel_fetcher=None,
+    password_cracker=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
@@ -52,6 +53,7 @@ def create_app(
     )
     app.state.remediation_vcs = remediation_vcs
     app.state.intel_fetcher = intel_fetcher
+    app.state.password_cracker = password_cracker
 
     # AuthMiddleware must be inside SessionMiddleware so the session is already
     # loaded when the guard runs. Starlette wraps the last-added middleware
