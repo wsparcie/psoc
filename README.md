@@ -120,6 +120,11 @@ Agents propose; a finding is never changed without acceptance, and triage return
 - `GET /reports/findings.pdf` - PDF generated with ReportLab; all dynamic text is XML-escaped
   so scanned titles/descriptions cannot inject markup.
 
+## Proxy
+
+Set `UPSTREAM_PROXY` (e.g. `http://127.0.0.1:8080`) to route web tools (`httpx`, `katana`,
+`nuclei`, `ffuf`) through a Caido or Burp proxy; unset it to go direct.
+
 ## Frontend
 
     cd frontend
