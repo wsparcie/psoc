@@ -8,7 +8,7 @@ from app.auth import build_router
 from app.config import Settings
 from app.findings_api import router as findings_router
 from app.scope_api import router as scope_router
-from app.security import AuthMiddleware, LoginRateLimiter
+from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 
 
 def create_app(settings: Settings | None = None, db_factory=None) -> FastAPI:
@@ -36,6 +36,7 @@ def create_app(settings: Settings | None = None, db_factory=None) -> FastAPI:
         same_site="lax",
         https_only=False,
     )
+    app.add_middleware(SecurityHeadersMiddleware)
 
     @app.get("/health")
     def health() -> dict[str, str]:

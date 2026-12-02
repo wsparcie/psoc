@@ -138,6 +138,17 @@ class FindingsApiTest(unittest.TestCase):
         by_cve = self.client.get("/findings", params={"cve": "CVE-2024-9999"})
         self.assertEqual([f["title"] for f in by_cve.json()], ["beta"])
 
+    def test_stats_counts_by_severity_and_status(self):
+        self._import(title="first", severity="low")
+        self._import(title="second", severity="critical")
+        response = self.client.get("/findings/stats")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["total"], 2)
+        self.assertEqual(data["by_severity"]["low"], 1)
+        self.assertEqual(data["by_severity"]["critical"], 1)
+        self.assertEqual(data["by_status"]["new"], 2)
+
     def test_explicit_fingerprint_is_kept(self):
         response = self._import(fingerprint="deadbeef")
         self.assertEqual(response.json()["fingerprint"], "deadbeef")
