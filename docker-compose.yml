@@ -1,0 +1,19 @@
+services:
+  api:
+    build: ./backend
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://soc:${POSTGRES_PASSWORD:?set in .env}@db:5432/soc
+      REDIS_URL: redis://redis:6379/0
+    depends_on: [db, redis]
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: soc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: soc
+    volumes: [db:/var/lib/postgresql/data]
+  redis:
+    image: redis:7-alpine
+volumes:
+  db:
