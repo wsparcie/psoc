@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.audit import write_audit
 from app.db import get_session
 from app.lab.ad import import_bloodhound, import_pingcastle
+from app.lab.binary import import_capa, import_yara
 from app.lab.wifi import import_networks
 from app.lab.password_audit import (
     ApprovalRequired,
@@ -140,3 +141,41 @@ def wifi_import(
     )
     session.commit()
     return counts
+
+
+class CapaIn(BaseModel):
+    report: dict
+
+
+class YaraIn(BaseModel):
+    matches: list[dict]
+
+
+@router.post("/binary/import/capa")
+def capa_import(
+    payload: CapaIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    count = import_capa(session, payload.report)
+    write_audit(
+        session, "binary.import.capa", actor(request), detail={"imported": count},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return {"imported": count}
+
+
+@router.post("/binary/import/yara")
+def yara_import(
+    payload: YaraIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    count = import_yara(session, payload.matches)
+    write_audit(
+        session, "binary.import.yara", actor(request), detail={"imported": count},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return {"imported": count}

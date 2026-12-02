@@ -140,6 +140,8 @@ create findings. These endpoints do not contact AD or any network.
   stored encrypted with `AUDIT_ENCRYPTION_KEY`; plaintext is never returned or logged.
 - `POST /wifi/import` imports Wi-Fi observations from an external sensor, keeping only SSIDs
   that are in scope.
+- `POST /binary/import/capa` and `POST /binary/import/yara` import recorded binary-analysis
+  results (`app/lab/binary.ghidra_argv` builds the Ghidra headless argv for a no-network container).
 
 ## Frontend
 
