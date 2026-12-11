@@ -397,6 +397,12 @@ h3 {
   color: #fecaca;
 }
 
+.badge-warn {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
 .badge-status.status-new {
   color: #93c5fd;
   border-color: rgba(96, 165, 250, 0.5);

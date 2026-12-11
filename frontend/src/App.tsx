@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
 import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
+import Automation from "./pages/Automation";
 import FindingDetail from "./pages/FindingDetail";
 import Findings from "./pages/Findings";
 import Intel from "./pages/Intel";
@@ -41,6 +42,7 @@ function AppRoutes() {
         <Route path="findings/:id" element={<FindingDetail />} />
         <Route path="scope" element={<Scope />} />
         <Route path="recon" element={<Recon />} />
+        <Route path="automation" element={<Automation />} />
         <Route path="recon/jobs/:id" element={<JobDetail />} />
         <Route path="intel" element={<Intel />} />
         <Route path="soc" element={<Soc />} />

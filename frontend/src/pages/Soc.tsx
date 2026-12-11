@@ -12,11 +12,11 @@ import {
   fmtDate,
   useFetch,
 } from "../components/ui";
-import type { Alert, Detection, DetectionRun, RiskRow } from "../types";
+import type { Alert, Detection, DetectionRun, Graph, RiskRow } from "../types";
 
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
 
-type Tab = "alerts" | "risk" | "detections" | "ingest";
+type Tab = "alerts" | "risk" | "detections" | "ingest" | "graph";
 
 const WAZUH_SAMPLE = `[
   {
@@ -68,12 +68,14 @@ export default function Soc() {
           { id: "risk", label: "Risk" },
           { id: "detections", label: "Detections" },
           { id: "ingest", label: "Ingest" },
+          { id: "graph", label: "Attack graph" },
         ]}
       />
       {tab === "alerts" && <Alerts />}
       {tab === "risk" && <Risk />}
       {tab === "detections" && <Detections />}
       {tab === "ingest" && <Ingest />}
+      {tab === "graph" && <GraphPanel />}
     </div>
   );
 }
@@ -393,6 +395,88 @@ function Ingest() {
           }}
         />
       </Panel>
+    </div>
+  );
+}
+
+function GraphPanel() {
+  const { data, error, loading, reload } = useFetch<Graph>(() => api.graph(), []);
+  if (loading) return <Spinner />;
+  if (error) return <Notice tone="error">{error}</Notice>;
+  if (!data) return null;
+
+  return (
+    <div className="stack">
+      <Panel
+        title="Attack-surface graph"
+        subtitle="Links assets, findings, alerts and CVEs."
+        actions={
+          <div className="row">
+            <span className="badge">{data.counts.nodes} nodes</span>
+            <span className="badge">{data.counts.edges} edges</span>
+            <button className="ghost small" onClick={reload}>
+              Refresh
+            </button>
+          </div>
+        }
+      >
+        <div className="row">
+          {Object.entries(data.counts.by_type).map(([type, count]) => (
+            <span key={type} className="badge">
+              {type}: {count}
+            </span>
+          ))}
+        </div>
+      </Panel>
+
+      <div className="grid-2">
+        <Panel title="Nodes">
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Label</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.nodes.map((node) => (
+                  <tr key={node.id}>
+                    <td>
+                      <span className="badge">{node.type}</span>
+                    </td>
+                    <td className="mono truncate">{node.label}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+        <Panel title="Edges">
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Source</th>
+                  <th>Target</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.edges.map((edge, index) => (
+                  <tr key={`${edge.source}-${edge.target}-${index}`}>
+                    <td>
+                      <span className="badge">{edge.type}</span>
+                    </td>
+                    <td className="mono small truncate">{edge.source}</td>
+                    <td className="mono small truncate">{edge.target}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }

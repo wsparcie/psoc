@@ -61,6 +61,9 @@ const API_PREFIXES = [
   "/password-audit",
   "/wifi",
   "/binary",
+  "/plans",
+  "/api",
+  "/graph",
 ];
 
 export default defineConfig({

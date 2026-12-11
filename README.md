@@ -114,6 +114,45 @@ Agents propose; a finding is never changed without acceptance, and triage return
   `POST /remediations/{id}/merged` records a human/CI merge; `POST /remediations/{id}/retest`
   only runs after that and is scope-checked.
 
+## Planner (agentic loop)
+
+A bounded, human-approved recon loop. Given a seed target, a planner (the LLM when
+configured, otherwise a deterministic fallback) proposes **one** non-destructive
+step at a time from `dnsx, httpx, naabu, nmap, nuclei, katana`:
+
+- `POST /plans {"target", "goal", "max_steps"}` creates a run and proposes the first
+  step (scope-checked; 403 outside scope). `GET /plans`, `GET /plans/{id}`.
+- `POST /plans/{id}/steps/{step_id}/approve` approves a step.
+- `POST /plans/{id}/advance` runs the approved step through the normal scope-checked
+  job path and feeds a summary observation back into the next proposal. Capped by
+  `max_steps` (max 10). Executing an unapproved step returns 403.
+- `POST /plans/{id}/stop`.
+
+The agent never gets a shell and never runs a tool itself; a human gates every step.
+
+## API scanning
+
+- `POST /api/discover {"target"}` fetches common OpenAPI/Swagger paths and probes
+  GraphQL introspection for an in-scope target; endpoints are stored as assets and
+  exposure as findings.
+- `POST /api/jwt/analyze {"token"}` decodes a JWT (never verifies or cracks it) and
+  flags `alg=none`, missing/expired/long-lived `exp`, and missing `iss`/`aud`.
+- `POST /api/fuzz {"target", "approved": true}` requests a short fixed list of
+  well-known sensitive paths (GET only) and records a 200 on leaky paths as findings.
+  Requires explicit approval; out-of-scope targets are refused.
+
+All of this uses an injectable fetcher and the same `app.scope` policy as everything
+else.
+
+## Safe PoCs and attack graph
+
+- `GET /findings/{id}/poc` returns a non-destructive verification plan (commands are
+  suggestions only, never executed here). `POST /findings/{id}/poc/verify` creates a
+  normal verification run so any execution stays allow-listed, scope-checked and
+  human-approved. Exploitation is never automated.
+- `GET /graph` returns an attack-surface graph: nodes for assets, findings, alerts,
+  CVEs and hosts, with `affects`, `references`, `observed_on` and `targets` edges.
+
 ## Reports
 
 - `GET /reports/findings.md` - Markdown summary + findings.
@@ -164,13 +203,16 @@ The app is a single-page command centre with a grouped sidebar:
 - **Dashboard** - severity/status counts, per-host risk, recent findings, alerts
   and jobs, plus a quick pipeline run.
 - **Findings** - filters (search, severity, status, KEV) and JSON import; the
-  detail view has Details, Triage drafts, Verification and Remediation tabs.
+  detail view has Details, Triage drafts, Verification (incl. safe PoC plan) and
+  Remediation tabs.
 - **Recon & Scans** - tool launcher (scope-checked), job queue with live SSE
   logs and cancel, recon pipeline with diff, and schedules.
+- **Automation** - planner (create/approve/advance/stop), API discovery, JWT
+  analysis and the approval-gated exposure probe.
 - **CVE & Intel** - CVE library (filter, match to assets) and Shodan/Censys/ZoomEye
   lookups for in-scope assets.
-- **SOC** - alerts (Wazuh/Suricata ingestion), risk by host, and MITRE-mapped
-  detection tests with explicit approval.
+- **SOC** - alerts (Wazuh/Suricata ingestion), risk by host, MITRE-mapped
+  detection tests with explicit approval, and the attack-surface graph.
 - **Lab** - BloodHound/PingCastle, password audit, Wi-Fi and capa/YARA imports.
 - **Reports** - preview and download the Markdown and PDF reports.
 - **Scope** - allow/deny entries and a target check.

@@ -1,5 +1,6 @@
 import type {
   Alert,
+  ApiDiscoverResult,
   Cve,
   CveMatch,
   Detection,
@@ -7,10 +8,15 @@ import type {
   Finding,
   FindingDraft,
   FindingStatus,
+  FuzzResult,
+  Graph,
   IntelResult,
   Job,
   JobLog,
+  JwtAnalysis,
   PipelineDiff,
+  PlanRun,
+  PocPlan,
   Remediation,
   RiskRow,
   Schedule,
@@ -294,6 +300,48 @@ export const api = {
     request<{ imported: number }>("/binary/import/yara", {
       method: "POST",
       body: JSON.stringify({ matches }),
+    }),
+
+  // planner
+  plans: () => request<PlanRun[]>("/plans"),
+  plan: (id: number) => request<PlanRun>(`/plans/${id}`),
+  createPlan: (target: string, goal: string | undefined, maxSteps: number) =>
+    request<PlanRun>("/plans", {
+      method: "POST",
+      body: JSON.stringify({ target, goal, max_steps: maxSteps }),
+    }),
+  approvePlanStep: (runId: number, stepId: number) =>
+    request<PlanRun>(`/plans/${runId}/steps/${stepId}/approve`, {
+      method: "POST",
+    }),
+  advancePlan: (runId: number) =>
+    request<PlanRun>(`/plans/${runId}/advance`, { method: "POST" }),
+  stopPlan: (runId: number) =>
+    request<PlanRun>(`/plans/${runId}/stop`, { method: "POST" }),
+
+  // API scanning
+  discoverApi: (target: string) =>
+    request<ApiDiscoverResult>("/api/discover", {
+      method: "POST",
+      body: JSON.stringify({ target }),
+    }),
+  analyzeJwt: (token: string) =>
+    request<JwtAnalysis>("/api/jwt/analyze", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
+  fuzzApi: (target: string, approved: boolean) =>
+    request<FuzzResult>("/api/fuzz", {
+      method: "POST",
+      body: JSON.stringify({ target, approved }),
+    }),
+
+  // insights
+  graph: () => request<Graph>("/graph"),
+  poc: (findingId: number) => request<PocPlan>(`/findings/${findingId}/poc`),
+  verifyPoc: (findingId: number) =>
+    request<VerificationRun>(`/findings/${findingId}/poc/verify`, {
+      method: "POST",
     }),
 
   // reports

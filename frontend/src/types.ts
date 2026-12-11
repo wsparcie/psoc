@@ -215,3 +215,118 @@ export interface IntelResult {
   ports: Array<Record<string, unknown>>;
   [key: string]: unknown;
 }
+
+export type PlanStatus =
+  | "planning"
+  | "awaiting_approval"
+  | "completed"
+  | "failed"
+  | "stopped";
+
+export interface PlanStep {
+  id: number;
+  position: number;
+  tool: string;
+  target: string;
+  rationale: string | null;
+  approved: boolean;
+  executed: boolean;
+  observation: string | null;
+  created_at: string | null;
+}
+
+export interface PlanRun {
+  id: number;
+  target: string;
+  goal: string | null;
+  status: PlanStatus;
+  max_steps: number;
+  steps: PlanStep[];
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface GraphNode {
+  id: string;
+  type: string;
+  label: string;
+  data: Record<string, unknown>;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  type: string;
+}
+
+export interface Graph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  counts: { nodes: number; edges: number; by_type: Record<string, number> };
+}
+
+export interface PocStep {
+  id: string;
+  kind: string;
+  description: string;
+  command: string;
+}
+
+export interface PocPlan {
+  finding_id: number;
+  title: string;
+  cve: string | null;
+  target: string | null;
+  auto_verifiable: boolean;
+  allowed_tools: string[];
+  steps: PocStep[];
+  references: string[];
+  note: string;
+}
+
+export interface ApiEndpoint {
+  method: string;
+  path: string;
+}
+
+export interface ApiDiscoverResult {
+  target: string;
+  base_url: string;
+  openapi:
+    | {
+        url: string;
+        title: string | null;
+        version: string | null;
+        spec_version: string | null;
+        endpoints: ApiEndpoint[];
+      }
+    | null;
+  graphql: { url: string; introspection: boolean } | null;
+  endpoints: ApiEndpoint[];
+  findings_created: number;
+}
+
+export interface JwtAnalysis {
+  header: Record<string, unknown>;
+  payload: Record<string, unknown>;
+  findings: Array<{
+    id: string;
+    severity: string;
+    title: string;
+    detail: string;
+  }>;
+}
+
+export interface FuzzResult {
+  target: string;
+  base_url: string;
+  results: Array<{
+    path: string;
+    url: string;
+    status: number;
+    exposed?: boolean;
+    protected?: boolean;
+    server_error?: boolean;
+  }>;
+  findings_created: number;
+}

@@ -9,7 +9,8 @@ type IconName =
   | "db"
   | "shield"
   | "flask"
-  | "file";
+  | "file"
+  | "bolt";
 
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, string> = {
@@ -21,6 +22,7 @@ function Icon({ name }: { name: IconName }) {
     shield: "M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z",
     flask: "M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 14h8",
     file: "M7 3h7l4 4v14H7zM14 3v4h4M9 12h6M9 16h6",
+    bolt: "M13 2 4 14h6l-1 8 9-12h-6z",
   };
   return (
     <svg
@@ -51,6 +53,7 @@ const NAV: Array<{
     items: [
       { to: "/findings", label: "Findings", icon: "bug" },
       { to: "/recon", label: "Recon & Scans", icon: "radar" },
+      { to: "/automation", label: "Automation", icon: "bolt" },
       { to: "/scope", label: "Scope", icon: "target" },
     ],
   },

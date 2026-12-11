@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import {
   Empty,
+  Badge,
   Notice,
   Panel,
   SeverityBadge,
@@ -17,6 +18,7 @@ import type {
   Finding,
   FindingDraft,
   FindingStatus,
+  PocPlan,
   Remediation,
   VerificationRun,
 } from "../types";
@@ -58,6 +60,7 @@ export default function FindingDetail() {
   const [busy, setBusy] = useState(false);
 
   const [run, setRun] = useState<VerificationRun | null>(null);
+  const [poc, setPoc] = useState<PocPlan | null>(null);
   const [patch, setPatch] = useState("");
   const [patchTitle, setPatchTitle] = useState("");
   const [remediation, setRemediation] = useState<Remediation | null>(null);
@@ -117,6 +120,32 @@ export default function FindingDetail() {
     setActionError(null);
     try {
       setRun(await api.startVerification(Number(id)));
+    } catch (err) {
+      setActionError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadPoc = async () => {
+    if (!id) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      setPoc(await api.poc(Number(id)));
+    } catch (err) {
+      setActionError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyFromPoc = async () => {
+    if (!id) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      setRun(await api.verifyPoc(Number(id)));
     } catch (err) {
       setActionError(errorMessage(err));
     } finally {
@@ -353,8 +382,63 @@ export default function FindingDetail() {
       )}
 
       {tab === "verify" && (
-        <Panel
-          title="Verification steps"
+        <div className="stack">
+          <Panel
+            title="Safe PoC plan"
+            subtitle="A non-destructive plan only; execution stays behind the verification flow."
+            actions={
+              <div className="row">
+                <button className="ghost" onClick={loadPoc} disabled={busy}>
+                  {poc ? "Refresh PoC" : "Generate PoC"}
+                </button>
+                <button className="primary" onClick={verifyFromPoc} disabled={busy}>
+                  Create verification run
+                </button>
+              </div>
+            }
+          >
+            {!poc ? (
+              <Empty>No PoC plan generated yet.</Empty>
+            ) : (
+              <div className="stack">
+                <div className="row">
+                  <Badge tone={poc.auto_verifiable ? "success" : undefined}>
+                    {poc.auto_verifiable ? "auto-verifiable" : "manual"}
+                  </Badge>
+                  {poc.cve && <span className="badge mono">{poc.cve}</span>}
+                </div>
+                {poc.steps.map((step) => (
+                  <div key={step.id} className="draft">
+                    <div className="draft-head">
+                      <strong>{step.id}</strong>
+                      <Badge>{step.kind}</Badge>
+                    </div>
+                    <p className="muted small">{step.description}</p>
+                    {step.command && (
+                      <pre className="report-preview">{step.command}</pre>
+                    )}
+                  </div>
+                ))}
+                {poc.references.length > 0 && (
+                  <div>
+                    <span className="block-label">References</span>
+                    <ul className="plain-list small">
+                      {poc.references.map((ref) => (
+                        <li key={ref}>
+                          <a href={ref} target="_blank" rel="noreferrer">
+                            {ref}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <p className="muted small">{poc.note}</p>
+              </div>
+            )}
+          </Panel>
+          <Panel
+            title="Verification steps"
           subtitle="Non-destructive tools only (httpx, dnsx, nmap, nuclei), scope-checked, approval required per step."
           actions={
             <button className="primary" onClick={startVerification} disabled={busy}>
@@ -424,6 +508,7 @@ export default function FindingDetail() {
             </div>
           )}
         </Panel>
+        </div>
       )}
 
       {tab === "remediation" && (
