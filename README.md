@@ -153,13 +153,19 @@ step at a time from `dnsx, httpx, naabu, nmap, nuclei, katana`:
   `max_steps` (max 10). Executing an unapproved step returns 403.
 - `POST /plans/{id}/stop`.
 
-The agent never gets a shell and never runs a tool itself; a human gates every step.
+Proposals are validated (allow-list + scope) and the LLM is asked to retry once on
+malformed output. Both planners receive a short context of observed assets,
+findings and per-host risk, so live URLs/high-risk hosts are prioritised. The agent
+never gets a shell and never runs a tool itself; a human gates every step.
 
 ## API scanning
 
-- `POST /api/discover {"target"}` fetches common OpenAPI/Swagger paths and probes
-  GraphQL introspection for an in-scope target; endpoints are stored as assets and
-  exposure as findings.
+- `POST /api/discover {"target", "bearer_token"?}` fetches common OpenAPI/Swagger
+  paths and probes GraphQL introspection for an in-scope target; an optional bearer
+  token is sent to the owned API but never stored. Endpoints are stored as assets
+  and exposure as findings.
+- `POST /api/openapi/import {"target", "document"}` parses a supplied spec offline
+  (no request) and stores its endpoints.
 - `POST /api/jwt/analyze {"token"}` decodes a JWT (never verifies or cracks it) and
   flags `alg=none`, missing/expired/long-lived `exp`, and missing `iss`/`aud`.
 - `POST /api/fuzz {"target", "approved": true}` requests a short fixed list of
@@ -171,8 +177,9 @@ else.
 
 ## Safe PoCs and attack graph
 
-- `GET /findings/{id}/poc` returns a non-destructive verification plan (commands are
-  suggestions only, never executed here). `POST /findings/{id}/poc/verify` creates a
+- `GET /findings/{id}/poc` returns a non-destructive verification plan from a small
+  curated library of safe CVE/class templates (with a recommended verification
+  tool); commands are suggestions only and are never executed here. `POST /findings/{id}/poc/verify` creates a
   normal verification run so any execution stays allow-listed, scope-checked and
   human-approved. Exploitation is never automated.
 - `GET /graph` returns an attack-surface graph: nodes for assets, findings, alerts,
@@ -263,12 +270,13 @@ scope policy as the web app:
 - **Tools (read-only):** `list_findings`, `get_finding`, `finding_stats`,
   `list_cves`, `get_cve`, `list_alerts`, `risk_by_host`, `list_jobs`, `get_job`,
   `get_job_logs`, `list_scope`, `check_scope`, `list_detections`,
-  `list_schedules`, `findings_report_markdown`.
+  `list_schedules`, `findings_report_markdown`, `attack_graph`, `poc_plan`,
+  `list_plans`, `get_plan`.
 - **Resources:** `soc://report/findings.md` (Markdown), `soc://risk`,
-  `soc://scope`, `soc://findings` (JSON).
+  `soc://scope`, `soc://findings`, `soc://graph`, `soc://plans` (JSON).
 - **Actions are off by default.** Set `SOC_MCP_ALLOW_ACTIONS=1` to add
-  `queue_scan`, which still passes the normal scope check before a job is
-  queued. The server never executes a tool itself; a separate worker runs jobs.
+  `queue_scan` (scope-checked), `approve_plan_step` and `stop_plan`. The server
+  never executes a tool itself; a separate worker runs jobs.
 
 Point an MCP client at the command above with `DATABASE_URL` set the same way as
 the API. Tool output is plain text/JSON (scanned data is never treated as

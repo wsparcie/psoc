@@ -323,10 +323,18 @@ export const api = {
     request<PlanRun>(`/plans/${runId}/stop`, { method: "POST" }),
 
   // API scanning
-  discoverApi: (target: string) =>
+  discoverApi: (target: string, bearerToken?: string) =>
     request<ApiDiscoverResult>("/api/discover", {
       method: "POST",
-      body: JSON.stringify({ target }),
+      body: JSON.stringify({
+        target,
+        ...(bearerToken ? { bearer_token: bearerToken } : {}),
+      }),
+    }),
+  importOpenapi: (target: string, document: Record<string, unknown>) =>
+    request<ApiDiscoverResult>("/api/openapi/import", {
+      method: "POST",
+      body: JSON.stringify({ target, document }),
     }),
   analyzeJwt: (token: string) =>
     request<JwtAnalysis>("/api/jwt/analyze", {

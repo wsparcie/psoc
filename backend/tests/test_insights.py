@@ -113,8 +113,37 @@ class InsightsTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertTrue(body["auto_verifiable"])
-        self.assertEqual(body["steps"][0]["id"], "cve-template")
+        self.assertEqual(body["steps"][0]["id"], "cve-log4shell")
+        self.assertEqual(body["recommended_tool"], "nuclei")
         self.assertTrue(any("nvd.nist.gov" in ref for ref in body["references"]))
+
+    def test_poc_manual_cve_is_not_auto_verifiable(self):
+        finding = Finding(
+            id=10,
+            fingerprint="c" * 64,
+            title="Path traversal",
+            severity=Severity.high,
+            asset=self.asset,
+            location=self.asset.value,
+            cve="CVE-2021-41773",
+        )
+        poc = build_poc(finding)
+        self.assertFalse(poc["auto_verifiable"])
+        self.assertEqual(poc["steps"][0]["id"], "cve-apache-traversal")
+
+    def test_poc_unknown_cve_uses_generic_template(self):
+        finding = Finding(
+            id=11,
+            fingerprint="d" * 64,
+            title="Some issue",
+            severity=Severity.medium,
+            asset=self.asset,
+            location=self.asset.value,
+            cve="CVE-2099-0001",
+        )
+        poc = build_poc(finding)
+        self.assertEqual(poc["steps"][0]["id"], "cve-template")
+        self.assertTrue(poc["auto_verifiable"])
 
     def test_poc_for_tls_uses_read_only_command(self):
         finding = Finding(

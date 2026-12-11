@@ -1,20 +1,31 @@
 """Bounded, human-approved planning loop for recon and scanning.
 
 The planner proposes one action at a time from an allow-list of non-destructive
-tools. A human must approve each step before it runs; the executor is
-scope-checked and returns an observation that feeds the next proposal. The loop
-is capped by ``max_steps``. The LLM never gets a shell and never runs a tool
-itself.
+tools. Proposals are validated (tool allow-list + scope) and the LLM is asked to
+retry once on malformed output. A short context (assets, findings, risk) is
+passed to both the LLM planner and the deterministic fallback so the next step is
+informed by what has already been observed. A human approves each step; the
+executor is scope-checked and returns an observation that feeds the next
+proposal. The loop is capped by ``max_steps``.
 """
 
 import json
 from dataclasses import dataclass
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import PlanRun, PlanStatus, PlanStep
+from app.models import (
+    Asset,
+    Finding,
+    PlanRun,
+    PlanStatus,
+    PlanStep,
+    Severity,
+)
 from app.scope import OutOfScope
 from app.scope_store import policy_from_session
+from app.soc.risk import risk_scores
 
 # Only non-destructive recon/scan tools may be chosen by the planner.
 PLANNER_TOOLS = frozenset({"dnsx", "httpx", "naabu", "nmap", "nuclei", "katana"})
@@ -24,10 +35,10 @@ MAX_STEPS_LIMIT = 10
 SYSTEM = (
     "You are a scoped security testing planner. Choose the single next action "
     "from the allowed tools to progress safely, or stop when enough evidence is "
-    "collected. Reply with strict JSON only: either "
-    '{"tool": "<tool>", "target": "<target>", "rationale": "<why>"} '
-    'or {"done": true, "reason": "<why>"}. Never propose exploitation, brute '
-    "force, destructive or out-of-scope actions."
+    "collected. Prefer higher-risk assets and live URLs first. Reply with strict "
+    'JSON only: either {"tool": "<tool>", "target": "<target>", "rationale": '
+    '"<why>"} or {"done": true, "reason": "<why>"}. Never propose exploitation, '
+    "brute force, destructive or out-of-scope actions."
 )
 
 
@@ -46,30 +57,71 @@ class Proposal:
     rationale: str | None = None
 
 
+def build_context(session: Session, run: PlanRun) -> dict:
+    """Summarise observed assets, findings and risk for the planner."""
+    assets = (
+        session.execute(select(Asset).order_by(Asset.id.desc()).limit(50))
+        .scalars()
+        .all()
+    )
+    counts = dict(
+        session.execute(
+            select(Finding.severity, func.count()).group_by(Finding.severity)
+        ).all()
+    )
+    total = session.execute(select(func.count()).select_from(Finding)).scalar_one()
+    kev = session.execute(
+        select(func.count()).select_from(Finding).where(Finding.kev.is_(True))
+    ).scalar_one()
+    return {
+        "assets": [
+            {"kind": asset.kind.value, "value": asset.value} for asset in assets
+        ],
+        "findings": {
+            "total": total,
+            "by_severity": {severity.value: counts.get(severity, 0) for severity in Severity},
+            "kev": kev,
+        },
+        "risk": risk_scores(session)[:5],
+    }
+
+
 class RuleBasedPlanner:
     """Deterministic fallback used when no LLM is configured."""
 
     order = ("dnsx", "httpx", "naabu", "nmap", "nuclei", "katana")
 
-    def propose(self, run: PlanRun, history: list[PlanStep]) -> Proposal | None:
+    def propose(self, run: PlanRun, history: list[PlanStep], context=None) -> Proposal | None:
         used = {step.tool for step in history}
-        for tool in self.order:
+        kinds = {asset.get("kind") for asset in (context or {}).get("assets", [])}
+        risk = (context or {}).get("risk") or []
+
+        if "url" in kinds:
+            priority = ("httpx", "nuclei", "katana", "naabu", "nmap")
+            rationale = "live URLs observed; probe HTTP and vulnerabilities first"
+        elif kinds & {"host", "service"}:
+            priority = ("nmap", "httpx", "naabu", "nuclei")
+            rationale = "hosts/services observed; fingerprint and scan ports first"
+        else:
+            priority = self.order
+            rationale = "start with discovery before deeper tools"
+        if risk:
+            rationale += f" (top risk host: {risk[0].get('host')})"
+
+        order = priority + tuple(tool for tool in self.order if tool not in priority)
+        for tool in order:
             if tool not in used:
-                return Proposal(
-                    tool=tool,
-                    target=run.target,
-                    rationale=f"deterministic step: run {tool} before deeper tools",
-                )
+                return Proposal(tool=tool, target=run.target, rationale=rationale)
         return None
 
 
 class LLMPlanner:
-    """Ask the configured LLM for the next step, parsed defensively."""
+    """Ask the configured LLM for the next step, parsed and validated."""
 
     def __init__(self, client):
         self._client = client
 
-    def propose(self, run: PlanRun, history: list[PlanStep]) -> Proposal | None:
+    def propose(self, run: PlanRun, history: list[PlanStep], context=None) -> Proposal | None:
         lines = [f"Target: {run.target}", f"Goal: {run.goal or 'recon and assess'}"]
         lines.append("Allowed tools: " + ", ".join(sorted(PLANNER_TOOLS)))
         if history:
@@ -79,12 +131,29 @@ class LLMPlanner:
                 lines.append(f"- {step.tool} {step.target}: {observation}")
         else:
             lines.append("No steps have run yet.")
+        if context:
+            lines.append("Context JSON: " + json.dumps(context)[:1500])
+
         messages = [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": "\n".join(lines)},
         ]
-        response = self._client.complete("planner", messages)
-        return _parse_proposal(response.content)
+        for _attempt in range(2):
+            response = self._client.complete("planner", messages)
+            proposal = _parse_proposal(response.content)
+            if proposal is not None:
+                return proposal
+            messages = messages + [
+                {"role": "assistant", "content": response.content[:1000]},
+                {
+                    "role": "user",
+                    "content": (
+                        "Rejected: reply with strict JSON for one allowed tool and "
+                        "target, or {\"done\": true}. No prose."
+                    ),
+                },
+            ]
+        return None
 
 
 def _parse_proposal(content: str) -> Proposal | None:
@@ -192,7 +261,8 @@ def stop(session: Session, run: PlanRun) -> PlanRun:
 
 def _append_proposal(session: Session, run: PlanRun, planner, policy) -> None:
     history = [step for step in run.steps if step.executed]
-    proposal = planner.propose(run, history)
+    context = build_context(session, run)
+    proposal = planner.propose(run, history, context)
     if proposal is None:
         run.status = PlanStatus.completed
         return

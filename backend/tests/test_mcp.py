@@ -20,6 +20,8 @@ from app.models import (
     FindingStatus,
     Job,
     JobLog,
+    PlanRun,
+    PlanStep,
     Schedule,
     Scope,
     ScopeKind,
@@ -76,9 +78,18 @@ class McpServerTest(unittest.TestCase):
                 DetectionTest(name="Port scan", technique_id="T1046", safe=True)
             )
             session.add(Schedule(seed="lab.test", interval_seconds=3600))
+            plan = PlanRun(target="a.lab.test", goal="test", max_steps=3)
+            session.add(plan)
+            session.flush()
+            step = PlanStep(
+                run_id=plan.id, position=0, tool="httpx", target="a.lab.test"
+            )
+            session.add(step)
             session.commit()
             self.finding_id = finding.id
             self.job_id = job.id
+            self.plan_id = plan.id
+            self.plan_step_id = step.id
         self.server = McpServer(self.Session)
 
     def tearDown(self):
@@ -245,6 +256,73 @@ class McpServerTest(unittest.TestCase):
         )
         self.assertTrue(response["result"]["isError"])
         self.assertIn("not allowed", response["result"]["content"][0]["text"])
+
+    def test_new_read_tools(self):
+        names = {
+            tool["name"]
+            for tool in self._request("tools/list")["result"]["tools"]
+        }
+        for expected in {"attack_graph", "poc_plan", "list_plans", "get_plan"}:
+            self.assertIn(expected, names)
+
+    def test_attack_graph_tool(self):
+        graph = json.loads(self._text(self._tool("attack_graph")))
+        self.assertIn("nodes", graph)
+        self.assertIn("edges", graph)
+
+    def test_poc_plan_tool(self):
+        poc = json.loads(self._text(self._tool("poc_plan", {"finding_id": self.finding_id})))
+        self.assertEqual(poc["finding_id"], self.finding_id)
+        self.assertTrue(poc["steps"])
+
+    def test_list_and_get_plan(self):
+        plans = json.loads(self._text(self._tool("list_plans")))
+        self.assertEqual(plans[0]["target"], "a.lab.test")
+        plan = json.loads(self._text(self._tool("get_plan", {"plan_id": self.plan_id})))
+        self.assertEqual(plan["steps"][0]["tool"], "httpx")
+
+    def test_actions_gate_plan_tools(self):
+        self.assertNotIn(
+            "approve_plan_step",
+            {tool["name"] for tool in self._request("tools/list")["result"]["tools"]},
+        )
+        server = McpServer(self.Session, allow_actions=True)
+        names = {
+            tool["name"]
+            for tool in server.handle(
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+            )["result"]["tools"]
+        }
+        self.assertTrue({"queue_scan", "approve_plan_step", "stop_plan"} <= names)
+
+        approved = server.handle(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "approve_plan_step",
+                    "arguments": {
+                        "plan_id": self.plan_id,
+                        "step_id": self.plan_step_id,
+                    },
+                },
+            }
+        )
+        plan = json.loads(approved["result"]["content"][0]["text"])
+        self.assertTrue(plan["steps"][0]["approved"])
+
+    def test_graph_and_plan_resources(self):
+        listed = {
+            resource["uri"]
+            for resource in self._request("resources/list")["result"]["resources"]
+        }
+        self.assertIn("soc://graph", listed)
+        self.assertIn("soc://plans", listed)
+        graph = self._request("resources/read", {"uri": "soc://graph"})["result"][
+            "contents"
+        ][0]
+        self.assertIn("nodes", json.loads(graph["text"]))
 
     def test_serve_stdio_transport(self):
         stdin = io.StringIO(

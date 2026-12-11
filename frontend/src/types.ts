@@ -278,6 +278,7 @@ export interface PocPlan {
   cve: string | null;
   target: string | null;
   auto_verifiable: boolean;
+  recommended_tool: string | null;
   allowed_tools: string[];
   steps: PocStep[];
   references: string[];

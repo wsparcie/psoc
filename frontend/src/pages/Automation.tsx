@@ -3,6 +3,7 @@ import { api } from "../api";
 import {
   Badge,
   Empty,
+  JsonImport,
   Notice,
   Panel,
   SeverityBadge,
@@ -232,8 +233,18 @@ function Planner() {
   );
 }
 
+const SPEC_SAMPLE = `{
+  "openapi": "3.0.0",
+  "info": { "title": "Owned API", "version": "1.0" },
+  "paths": {
+    "/users": { "get": {}, "post": {} },
+    "/login": { "post": {} }
+  }
+}`;
+
 function Discovery() {
   const [target, setTarget] = useState("");
+  const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ApiDiscoverResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -244,7 +255,7 @@ function Discovery() {
     setError(null);
     setResult(null);
     try {
-      setResult(await api.discoverApi(target));
+      setResult(await api.discoverApi(target, token || undefined));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -265,11 +276,34 @@ function Discovery() {
             onChange={(event) => setTarget(event.target.value)}
             required
           />
+          <input
+            type="password"
+            placeholder="bearer token (optional, not stored)"
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+            autoComplete="off"
+          />
           <button type="submit" className="primary" disabled={busy}>
             {busy ? "Discovering…" : "Discover"}
           </button>
         </form>
         {error && <Notice tone="error">{error}</Notice>}
+        <div className="inset">
+          <JsonImport
+            label="Import an OpenAPI/Swagger document (offline)"
+            hint="Parsed locally; endpoints are stored as assets. No request is sent."
+            placeholder={SPEC_SAMPLE}
+            buttonLabel="Import spec"
+            onSubmit={async (value) => {
+              const imported = await api.importOpenapi(
+                target,
+                value as Record<string, unknown>,
+              );
+              setResult(imported);
+              return `${imported.endpoints.length} endpoints imported`;
+            }}
+          />
+        </div>
       </Panel>
 
       {result && (

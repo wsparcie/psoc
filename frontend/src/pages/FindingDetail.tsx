@@ -406,6 +406,9 @@ export default function FindingDetail() {
                     {poc.auto_verifiable ? "auto-verifiable" : "manual"}
                   </Badge>
                   {poc.cve && <span className="badge mono">{poc.cve}</span>}
+                  {poc.recommended_tool && (
+                    <Badge>tool: {poc.recommended_tool}</Badge>
+                  )}
                 </div>
                 {poc.steps.map((step) => (
                   <div key={step.id} className="draft">

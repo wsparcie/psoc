@@ -7,7 +7,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.agents.planner import Proposal
+from app.agents.planner import LLMPlanner, Proposal, RuleBasedPlanner
+from app.llm.client import LLMResponse
+from app.models import PlanRun
 from app.config import Settings
 from app.db import Base
 from app.main import create_app
@@ -22,7 +24,7 @@ class FakePlanner:
     def __init__(self):
         self.calls = []
 
-    def propose(self, run, history):
+    def propose(self, run, history, context=None):
         self.calls.append(len(history))
         sequence = ["dnsx", "httpx", "nuclei"]
         if len(history) >= len(sequence):
@@ -130,6 +132,55 @@ class PlannerTest(unittest.TestCase):
         stopped = self.client.post(f"/plans/{run['id']}/stop")
         self.assertEqual(stopped.status_code, 200)
         self.assertEqual(stopped.json()["status"], "stopped")
+
+
+class PlannerBrainTest(unittest.TestCase):
+    def test_rule_based_prioritises_urls(self):
+        planner = RuleBasedPlanner()
+        run = PlanRun(target="a.lab.test")
+        proposal = planner.propose(
+            run,
+            [],
+            {"assets": [{"kind": "url", "value": "https://a.lab.test"}], "risk": []},
+        )
+        self.assertEqual(proposal.tool, "httpx")
+
+    def test_rule_based_prioritises_hosts(self):
+        planner = RuleBasedPlanner()
+        run = PlanRun(target="a.lab.test")
+        proposal = planner.propose(
+            run, [], {"assets": [{"kind": "host", "value": "a.lab.test"}]}
+        )
+        self.assertEqual(proposal.tool, "nmap")
+
+    def test_llm_retries_invalid_then_accepts(self):
+        client = FakeLLM(
+            ["not json", '{"tool": "httpx", "target": "a.lab.test"}']
+        )
+        proposal = LLMPlanner(client).propose(PlanRun(target="a.lab.test"), [], {})
+        self.assertEqual(proposal.tool, "httpx")
+        self.assertEqual(client.calls, 2)
+
+    def test_llm_rejects_disallowed_tool(self):
+        client = FakeLLM(
+            [
+                '{"tool": "zap", "target": "a.lab.test"}',
+                '{"tool": "zap", "target": "a.lab.test"}',
+            ]
+        )
+        proposal = LLMPlanner(client).propose(PlanRun(target="a.lab.test"), [], {})
+        self.assertIsNone(proposal)
+        self.assertEqual(client.calls, 2)
+
+
+class FakeLLM:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = 0
+
+    def complete(self, feature, messages, max_output_tokens=1024):
+        self.calls += 1
+        return LLMResponse(content=self.replies.pop(0), model="fake", tokens=1)
 
 
 if __name__ == "__main__":

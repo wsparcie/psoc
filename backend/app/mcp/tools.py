@@ -10,8 +10,11 @@ import json
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.agents import planner as planner_module
+from app.api_scan.poc import build_poc
 from app.cve.api import _cve_dict
 from app.findings_api import _finding_dict
+from app.graph import build_graph
 from app.jobs.api import _job_dict, _log_dict
 from app.jobs.pipeline_api import _schedule_dict
 from app.models import (
@@ -21,6 +24,7 @@ from app.models import (
     Finding,
     FindingStatus,
     Job,
+    PlanRun,
     Schedule,
     Scope,
     Severity,
@@ -239,6 +243,78 @@ def findings_report_markdown(session: Session, _args: dict) -> str:
     return build_markdown(session)
 
 
+def _plan_step_dict(step) -> dict:
+    return {
+        "id": step.id,
+        "position": step.position,
+        "tool": step.tool,
+        "target": step.target,
+        "rationale": step.rationale,
+        "approved": step.approved,
+        "executed": step.executed,
+        "observation": step.observation,
+    }
+
+
+def _plan_dict(run: PlanRun) -> dict:
+    return {
+        "id": run.id,
+        "target": run.target,
+        "goal": run.goal,
+        "status": run.status.value,
+        "max_steps": run.max_steps,
+        "steps": [_plan_step_dict(step) for step in run.steps],
+    }
+
+
+def attack_graph(session: Session, _args: dict) -> str:
+    return _json(build_graph(session))
+
+
+def poc_plan(session: Session, args: dict) -> str:
+    finding = session.get(Finding, _int(args, "finding_id"))
+    if finding is None:
+        raise ToolError("finding not found")
+    return _json(build_poc(finding))
+
+
+def list_plans(session: Session, args: dict) -> str:
+    rows = (
+        session.execute(
+            select(PlanRun).order_by(PlanRun.id.desc()).limit(_limit(args))
+        )
+        .scalars()
+        .all()
+    )
+    return _json([_plan_dict(run) for run in rows])
+
+
+def get_plan(session: Session, args: dict) -> str:
+    run = session.get(PlanRun, _int(args, "plan_id"))
+    if run is None:
+        raise ToolError("plan not found")
+    return _json(_plan_dict(run))
+
+
+def approve_plan_step(session: Session, args: dict) -> str:
+    run = session.get(PlanRun, _int(args, "plan_id"))
+    if run is None:
+        raise ToolError("plan not found")
+    try:
+        planner_module.approve_step(session, run, _int(args, "step_id"))
+    except planner_module.PlanError as exc:
+        raise ToolError(str(exc)) from exc
+    return _json(_plan_dict(run))
+
+
+def stop_plan(session: Session, args: dict) -> str:
+    run = session.get(PlanRun, _int(args, "plan_id"))
+    if run is None:
+        raise ToolError("plan not found")
+    planner_module.stop(session, run)
+    return _json(_plan_dict(run))
+
+
 def queue_scan(session: Session, args: dict) -> str:
     from app.jobs.service import UnknownTool, enqueue
     from app.jobs.tools import ToolPreconditionError, default_tools
@@ -449,6 +525,44 @@ def build_tools(allow_actions: bool = False) -> list[dict]:
             "inputSchema": {"type": "object", "additionalProperties": False},
             "handler": findings_report_markdown,
         },
+        {
+            "name": "attack_graph",
+            "description": "Return the attack-surface graph (assets, findings, alerts, CVEs).",
+            "inputSchema": {"type": "object", "additionalProperties": False},
+            "handler": attack_graph,
+        },
+        {
+            "name": "poc_plan",
+            "description": "Return a safe, non-destructive PoC plan for a finding.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"finding_id": {"type": "integer"}},
+                "required": ["finding_id"],
+                "additionalProperties": False,
+            },
+            "handler": poc_plan,
+        },
+        {
+            "name": "list_plans",
+            "description": "List bounded planner runs, newest first.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 50}},
+                "additionalProperties": False,
+            },
+            "handler": list_plans,
+        },
+        {
+            "name": "get_plan",
+            "description": "Get one planner run with its steps.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"plan_id": {"type": "integer"}},
+                "required": ["plan_id"],
+                "additionalProperties": False,
+            },
+            "handler": get_plan,
+        },
     ]
     if allow_actions:
         tools.append(
@@ -472,18 +586,47 @@ def build_tools(allow_actions: bool = False) -> list[dict]:
                 "handler": queue_scan,
             }
         )
+        tools.append(
+            {
+                "name": "approve_plan_step",
+                "description": "Approve one pending planner step (does not run it).",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "plan_id": {"type": "integer"},
+                        "step_id": {"type": "integer"},
+                    },
+                    "required": ["plan_id", "step_id"],
+                    "additionalProperties": False,
+                },
+                "handler": approve_plan_step,
+            }
+        )
+        tools.append(
+            {
+                "name": "stop_plan",
+                "description": "Stop a planner run.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"plan_id": {"type": "integer"}},
+                    "required": ["plan_id"],
+                    "additionalProperties": False,
+                },
+                "handler": stop_plan,
+            }
+        )
     return tools
 
 
-def _resource_scope(session: Session) -> str:
+def _resource_scope(session: Session, _args: dict) -> str:
     return list_scope(session, {})
 
 
-def _resource_risk(session: Session) -> str:
+def _resource_risk(session: Session, _args: dict) -> str:
     return _json(risk_scores(session))
 
 
-def _resource_findings(session: Session) -> str:
+def _resource_findings(session: Session, _args: dict) -> str:
     rows = (
         session.execute(select(Finding).order_by(Finding.id.desc()).limit(200))
         .scalars()
@@ -521,5 +664,19 @@ def build_resources() -> list[dict]:
             "description": "Recent findings as JSON.",
             "mimeType": "application/json",
             "handler": _resource_findings,
+        },
+        {
+            "uri": "soc://graph",
+            "name": "Attack graph",
+            "description": "Assets, findings, alerts and CVEs as a graph.",
+            "mimeType": "application/json",
+            "handler": attack_graph,
+        },
+        {
+            "uri": "soc://plans",
+            "name": "Plans",
+            "description": "Recent bounded planner runs as JSON.",
+            "mimeType": "application/json",
+            "handler": list_plans,
         },
     ]

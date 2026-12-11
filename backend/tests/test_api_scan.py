@@ -38,7 +38,7 @@ class FakeFetcher:
         self.calls = []
 
     def __call__(self, url, method="GET", headers=None, json_body=None):
-        self.calls.append((method, url))
+        self.calls.append((method, url, headers))
         if method == "GET" and url.endswith("/openapi.json"):
             return FetchResponse(200, {}, json.dumps(OPENAPI))
         if method == "POST" and url.endswith("/graphql"):
@@ -109,6 +109,48 @@ class ApiScanTest(unittest.TestCase):
         response = self.client.post("/api/discover", json={"target": "evil.example"})
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.fetcher.calls, [])
+
+    def test_discover_uses_bearer_header_for_owned_api(self):
+        response = self.client.post(
+            "/api/discover",
+            json={"target": "a.lab.test", "bearer_token": "secret-token"},
+        )
+        self.assertEqual(response.status_code, 200)
+        auth_headers = [
+            (headers or {}).get("Authorization") for _, _, headers in self.fetcher.calls
+        ]
+        self.assertIn("Bearer secret-token", auth_headers)
+
+    def test_openapi_import_stores_endpoints(self):
+        spec = {
+            "openapi": "3.0.0",
+            "info": {"title": "Offline"},
+            "paths": {"/a": {"get": {}}, "/b": {"post": {}}},
+        }
+        response = self.client.post(
+            "/api/openapi/import",
+            json={"target": "api.lab.test", "document": spec},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(len(body["endpoints"]), 2)
+        self.assertEqual(body["findings_created"], 1)
+        self.assertEqual(self.fetcher.calls, [])
+
+    def test_openapi_import_rejects_invalid_document(self):
+        response = self.client.post(
+            "/api/openapi/import",
+            json={"target": "api.lab.test", "document": {"hello": "world"}},
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_openapi_import_refuses_out_of_scope(self):
+        spec = {"openapi": "3.0.0", "paths": {"/a": {"get": {}}}}
+        response = self.client.post(
+            "/api/openapi/import",
+            json={"target": "evil.example", "document": spec},
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_jwt_analyze_flags_alg_none(self):
         token = _b64({"alg": "none", "typ": "JWT"}) + "." + _b64({"sub": "admin"}) + "."
