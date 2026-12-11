@@ -23,6 +23,7 @@ import type {
   PocPlan,
   Remediation,
   RiskRow,
+  SavedView,
   Schedule,
   ScopeEntry,
   ScopeKind,
@@ -393,6 +394,16 @@ export const api = {
     }),
   deleteUser: (id: number) =>
     request<void>(`/users/${id}`, { method: "DELETE" }),
+
+  // saved views
+  views: (page: string) => request<SavedView[]>(`/views?page=${encodeURIComponent(page)}`),
+  createView: (name: string, page: string, params: Record<string, unknown>) =>
+    request<SavedView>("/views", {
+      method: "POST",
+      body: JSON.stringify({ name, page, params }),
+    }),
+  deleteView: (id: number) =>
+    request<void>(`/views/${id}`, { method: "DELETE" }),
 
   // audit (admin)
   audit: (params: Record<string, string | number | boolean | undefined> = {}) =>

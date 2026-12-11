@@ -57,6 +57,26 @@ class NotifierUnitTest(unittest.TestCase):
         self.assertFalse(notifier.notify_finding(low))
         self.assertEqual(len(sent), 1)
 
+    def test_discord_and_slack_payloads(self):
+        finding = Finding(
+            id=1, fingerprint="a" * 64, title="Discord thing", severity=Severity.high
+        )
+        captured = []
+        WebhookNotifier(
+            "https://discord.com/api/webhooks/1/x",
+            transport=lambda url, payload: captured.append(payload),
+        ).notify_finding(finding)
+        self.assertIn("content", captured[0])
+        self.assertIn("finding", captured[0])
+
+        captured.clear()
+        WebhookNotifier(
+            "https://hooks.slack.com/services/x",
+            transport=lambda url, payload: captured.append(payload),
+        ).notify_finding(finding)
+        self.assertIn("text", captured[0])
+        self.assertNotIn("finding", captured[0])
+
     def test_no_url_is_a_noop(self):
         notifier = WebhookNotifier("", transport=lambda url, payload: None)
         finding = Finding(title="x", severity=Severity.critical)

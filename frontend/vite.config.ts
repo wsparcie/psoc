@@ -50,6 +50,7 @@ const API_PREFIXES = [
   "/graph",
   "/users",
   "/audit",
+  "/views",
 ];
 
 // Some paths are both API routes and SPA routes. A browser navigation
@@ -82,6 +83,7 @@ export default defineConfig({
   preview: {
     host: "0.0.0.0",
     port: 5173,
+    strictPort: true,
     proxy: PROXY,
   },
 });

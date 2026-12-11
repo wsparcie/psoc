@@ -31,6 +31,7 @@ from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
 from app.users_api import router as users_router
+from app.views_api import router as views_router
 
 
 _UNSET = object()
@@ -119,6 +120,7 @@ def create_app(
     app.include_router(agents_router)
     app.include_router(planner_router)
     app.include_router(users_router)
+    app.include_router(views_router)
     app.include_router(audit_router)
     app.include_router(api_scan_router)
     app.include_router(insights_router)

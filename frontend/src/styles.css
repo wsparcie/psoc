@@ -1266,3 +1266,130 @@ button.block {
 .graph-host {
   fill: #34d399;
 }
+
+/* ---------- light theme ---------- */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --bg-elev: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f8fafc;
+  --text: #0f172a;
+  --muted: #5b6b82;
+  --border: #dbe3ee;
+  --border-strong: #c3cee0;
+  --accent: #0284c7;
+  --accent-2: #0891b2;
+  --accent-ink: #ffffff;
+  --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] body {
+  background:
+    radial-gradient(1200px 600px at 100% -10%, rgba(2, 132, 199, 0.08), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(8, 145, 178, 0.06), transparent 55%),
+    var(--bg);
+}
+
+[data-theme="light"] .sidebar {
+  background: linear-gradient(180deg, #ffffff, #eef3fa);
+}
+[data-theme="light"] .nav-section {
+  color: #8595ab;
+}
+[data-theme="light"] .nav-link {
+  color: #334155;
+}
+[data-theme="light"] .nav-link:hover {
+  color: #0f172a;
+}
+[data-theme="light"] .nav-link-active {
+  background: rgba(2, 132, 199, 0.1);
+  border-color: rgba(2, 132, 199, 0.25);
+  color: #0b3a53;
+}
+[data-theme="light"] .topbar {
+  background: rgba(244, 247, 251, 0.85);
+}
+[data-theme="light"] .avatar {
+  background: #e2e8f0;
+  border-color: var(--border-strong);
+}
+[data-theme="light"] a,
+[data-theme="light"] .link,
+[data-theme="light"] .link-strong:hover {
+  color: #0369a1;
+}
+[data-theme="light"] .link-strong {
+  color: var(--text);
+}
+[data-theme="light"] input,
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  background: #ffffff;
+}
+[data-theme="light"] button {
+  background: #eef2f7;
+}
+[data-theme="light"] .badge {
+  background: #eef2f7;
+}
+[data-theme="light"] .inset,
+[data-theme="light"] .draft,
+[data-theme="light"] .notice,
+[data-theme="light"] .tabs {
+  background: #f8fafc;
+}
+[data-theme="light"] .chip {
+  background: #f1f5f9;
+}
+[data-theme="light"] .table tbody tr:hover {
+  background: rgba(2, 132, 199, 0.05);
+}
+[data-theme="light"] .graph-wrap {
+  background: #ffffff;
+}
+[data-theme="light"] .graph-edge {
+  stroke: #cbd5e1;
+}
+[data-theme="light"] .graph-label {
+  fill: #334155;
+}
+[data-theme="light"] .graph-node {
+  stroke: #ffffff;
+}
+[data-theme="light"] .auth-hero {
+  background:
+    radial-gradient(700px 400px at 20% 10%, rgba(2, 132, 199, 0.12), transparent 60%),
+    linear-gradient(160deg, #ffffff, #eef3fa);
+}
+[data-theme="light"] .sev-critical {
+  color: #b91c1c;
+}
+[data-theme="light"] .sev-high {
+  color: #c2410c;
+}
+[data-theme="light"] .sev-medium {
+  color: #a16207;
+}
+[data-theme="light"] .sev-low {
+  color: #1d4ed8;
+}
+[data-theme="light"] .sev-info {
+  color: #475569;
+}
+[data-theme="light"] .error {
+  color: #b91c1c;
+}
+[data-theme="light"] .success {
+  color: #047857;
+}
+/* Keep code/log surfaces dark for readability in light mode. */
+[data-theme="light"] .terminal,
+[data-theme="light"] .report-preview,
+[data-theme="light"] .raw pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-color: #1e293b;
+}

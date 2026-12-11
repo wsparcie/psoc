@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import {
   Empty,
   JsonImport,
@@ -12,7 +13,7 @@ import {
   fmtDate,
   useFetch,
 } from "../components/ui";
-import type { Finding, Stats } from "../types";
+import type { Finding, SavedView, Stats } from "../types";
 
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
 const STATUSES = [
@@ -38,6 +39,12 @@ const IMPORT_SAMPLE = `{
 }`;
 
 export default function Findings() {
+  const { role } = useAuth();
+  const canWrite = role === "operator" || role === "admin";
+  const viewsState = useFetch<SavedView[]>(() => api.views("findings"), []);
+  const [selectedView, setSelectedView] = useState("");
+  const [viewName, setViewName] = useState("");
+  const [viewError, setViewError] = useState<string | null>(null);
   const [severity, setSeverity] = useState("");
   const [status, setStatus] = useState("");
   const [kev, setKev] = useState("");
@@ -65,6 +72,48 @@ export default function Findings() {
   const update = (fn: () => void) => {
     fn();
     setPage(0);
+  };
+
+  const applyView = (id: string) => {
+    setSelectedView(id);
+    const view = viewsState.data?.find((item) => String(item.id) === id);
+    if (!view) return;
+    const params = view.params as Record<string, unknown>;
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    update(() => {
+      setQuery(text(params.q));
+      setSeverity(text(params.severity));
+      setStatus(text(params.status));
+      setKev(text(params.kev));
+    });
+  };
+
+  const saveView = async () => {
+    setViewError(null);
+    try {
+      await api.createView(viewName, "findings", {
+        q: query,
+        severity,
+        status,
+        kev,
+      });
+      setViewName("");
+      viewsState.reload();
+    } catch (err) {
+      setViewError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const removeView = async () => {
+    if (!selectedView) return;
+    setViewError(null);
+    try {
+      await api.deleteView(Number(selectedView));
+      setSelectedView("");
+      viewsState.reload();
+    } catch (err) {
+      setViewError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   return (
@@ -111,6 +160,44 @@ export default function Findings() {
             <option value="true">KEV only</option>
             <option value="false">Not KEV</option>
           </select>
+        </div>
+
+        <div className="filters">
+          <select
+            value={selectedView}
+            onChange={(event) => applyView(event.target.value)}
+          >
+            <option value="">Saved views…</option>
+            {(viewsState.data ?? []).map((view) => (
+              <option key={view.id} value={view.id}>
+                {view.name}
+              </option>
+            ))}
+          </select>
+          {canWrite && (
+            <>
+              <input
+                placeholder="Save current filters as…"
+                value={viewName}
+                onChange={(event) => setViewName(event.target.value)}
+              />
+              <button
+                className="ghost"
+                onClick={saveView}
+                disabled={!viewName.trim()}
+              >
+                Save view
+              </button>
+              <button
+                className="ghost"
+                onClick={removeView}
+                disabled={!selectedView}
+              >
+                Delete
+              </button>
+            </>
+          )}
+          {viewError && <span className="error small">{viewError}</span>}
         </div>
 
         {showImport && (

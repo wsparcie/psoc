@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 
@@ -102,6 +103,14 @@ export default function Layout() {
   const groups = role === "admin" ? [...NAV, ADMIN_NAV] : NAV;
   const navigate = useNavigate();
   const location = useLocation();
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    localStorage.getItem("soc-theme") === "light" ? "light" : "dark",
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("soc-theme", theme);
+  }, [theme]);
 
   const onLogout = async () => {
     await logout();
@@ -151,6 +160,13 @@ export default function Layout() {
             <span className="avatar">{user?.slice(0, 1).toUpperCase() ?? "?"}</span>
             <span className="muted">{user}</span>
             {role && <span className="badge">{role}</span>}
+            <button
+              className="ghost"
+              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+              aria-label="Toggle colour theme"
+            >
+              {theme === "light" ? "Dark" : "Light"}
+            </button>
             <button className="ghost" onClick={onLogout}>
               Log out
             </button>

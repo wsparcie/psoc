@@ -67,7 +67,7 @@ echo "== build frontend =="
 
 echo "== start preview on :$WEB_PORT =="
 (cd "$ROOT/frontend" && VITE_PROXY_TARGET="http://127.0.0.1:$API_PORT" \
-  exec npx vite preview --host 127.0.0.1 --port "$WEB_PORT") \
+  exec ./node_modules/.bin/vite preview --host 127.0.0.1 --port "$WEB_PORT") \
   >"$TMP"/web.log 2>&1 &
 WEB_PID=$!
 for _ in $(seq 1 60); do

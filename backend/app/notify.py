@@ -7,6 +7,7 @@ are sent (never reproduction/impact or any secret).
 
 import json
 import urllib.request
+from urllib.parse import urlsplit
 
 from app.models import Finding, Severity
 
@@ -29,22 +30,29 @@ class WebhookNotifier:
         with urllib.request.urlopen(request, timeout=10) as response:
             response.read()
 
+    def _payload(self, finding: Finding) -> dict:
+        text = f"[{finding.severity.value.upper()}] {finding.title}"
+        summary = {
+            "id": finding.id,
+            "severity": finding.severity.value,
+            "title": finding.title,
+            "location": finding.location,
+            "cve": finding.cve,
+            "kev": finding.kev,
+        }
+        host = urlsplit(self.url).netloc.lower()
+        if "discord.com" in host or "discordapp.com" in host:
+            return {"content": text, "finding": summary}
+        if host.endswith("slack.com"):
+            return {"text": text}
+        return {"text": text, "finding": summary}
+
     def notify_finding(self, finding: Finding) -> bool:
         if not self.url:
             return False
         if finding.severity not in NOTIFY_SEVERITIES:
             return False
-        payload = {
-            "text": f"[{finding.severity.value.upper()}] {finding.title}",
-            "finding": {
-                "id": finding.id,
-                "severity": finding.severity.value,
-                "title": finding.title,
-                "location": finding.location,
-                "cve": finding.cve,
-                "kev": finding.kev,
-            },
-        }
+        payload = self._payload(finding)
         try:
             self._transport(self.url, payload)
             return True

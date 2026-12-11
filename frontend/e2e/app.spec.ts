@@ -64,3 +64,20 @@ test("findings page is paginated", async ({ page }) => {
   await page.getByRole("link", { name: "Findings" }).first().click();
   await expect(page.getByText(/1–\d+ of \d+/)).toBeVisible();
 });
+
+test("saved views can be created", async ({ page }) => {
+  await login(page);
+  await page.getByRole("link", { name: "Findings" }).first().click();
+  const name = `E2E view ${Date.now()}`;
+  await page.getByPlaceholder("Save current filters as…").fill(name);
+  await page.getByRole("button", { name: "Save view" }).click();
+  await expect(page.locator(`option:has-text("${name}")`)).toHaveCount(1);
+});
+
+test("theme toggle persists", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "Toggle colour theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});

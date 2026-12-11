@@ -379,3 +379,12 @@ export interface AuditPage {
   limit: number;
   offset: number;
 }
+
+export interface SavedView {
+  id: number;
+  name: string;
+  page: string;
+  params: Record<string, unknown>;
+  created_by: string;
+  created_at: string | null;
+}

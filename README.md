@@ -60,6 +60,9 @@ the request host (CSRF defence-in-depth), and requests are rate limited per IP
 
 `GET /audit` (admin) is a paginated, filterable view of the append-only audit log.
 
+`GET /views?page=`, `POST /views` and `DELETE /views/{id}` store named filter
+presets for the findings/alerts/audit pages.
+
 ## API
 
 - `GET/POST /scope`, `PUT/DELETE /scope/{id}` - manage allow/deny scope entries.
@@ -193,10 +196,9 @@ else.
 
 Set `WEBHOOK_URL` to POST a small JSON payload for each **new high/critical
 finding** (summary fields only; never reproduction/impact or secrets). Off by
-default, and a failing webhook never breaks the request. Example Discord/Slack-
-compatible body:
-
-    {"text": "[HIGH] Weak TLS configuration", "finding": {"id": 1, "severity": "high", ...}}
+default, and a failing webhook never breaks the request. Payloads are shaped for
+the destination: Slack (`{"text": ...}`), Discord (`{"content": ..., "finding": ...}`),
+or a generic `{"text": ..., "finding": ...}` body.
 
 ## Reports
 
@@ -262,6 +264,8 @@ The app is a single-page command centre with a grouped sidebar:
 - **Lab** - BloodHound/PingCastle, password audit, Wi-Fi and capa/YARA imports.
 - **Reports** - preview and download the Markdown and PDF reports.
 - **Scope** - allow/deny entries and a target check.
+- **Saved views** - name and reload filter presets on the Findings page.
+- **Theme** - light/dark toggle (persisted in the browser).
 - **Users** (admin) - create local accounts and change roles / active state.
 - **Audit log** (admin) - filter and page the append-only audit trail.
 - Findings are paginated (25/page) with total counts.
