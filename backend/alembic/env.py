@@ -12,7 +12,7 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 
-from app.db import Base
+from app.db import Base, normalise_url
 import app.models  # noqa: F401  (importing registers every model on Base)
 
 # this is the Alembic Config object, which provides
@@ -32,6 +32,9 @@ target_metadata = Base.metadata
 def _database_url() -> str:
     url = os.environ.get("DATABASE_URL")
     if url:
+        # Match the app: accept a plain ``postgresql://`` URL and use psycopg
+        # (v3), since that is the driver the image ships.
+        url = normalise_url(url)
         config.set_main_option("sqlalchemy.url", url)
         return url
     url = config.get_main_option("sqlalchemy.url")
