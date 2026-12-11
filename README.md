@@ -10,7 +10,14 @@ Self-hosted security operations and pentest centre for assets you own or are aut
 
     cp .env.example .env
     docker compose up --build
-    curl http://127.0.0.1:8000/health
+    curl http://127.0.0.1:8000/health       # API
+    # open http://127.0.0.1:5173            # frontend (proxies the API)
+
+Compose brings up `api`, `frontend`, `worker` (`python -m app.jobs.worker`),
+`scheduler` (`python -m app.jobs.scheduler`), `db` and `redis`, with healthchecks.
+The backend image runs as an unprivileged user and does not bundle the scanner
+binaries; install them with `scripts/install-tools.sh` in the worker image (or a
+separate tool image) before expecting pipeline/job runs to succeed.
 
 ## Database
 
@@ -249,3 +256,14 @@ instructions or rendered as HTML).
 ## Test
 
     cd backend && python -m unittest discover -s tests
+
+The suite includes an Alembic upgrade/downgrade test (on a throwaway SQLite DB).
+Two heavier checks run in CI and can be run locally:
+
+    # real scanner smoke (gitleaks + nmap against loopback; needs the tools)
+    export DATABASE_URL=sqlite:////tmp/smoke.db
+    (cd backend && python -m alembic upgrade head)
+    python scripts/smoke_scanners.py
+
+    # browser e2e: sqlite + backend + built frontend + Playwright (self-contained)
+    PYTHON=backend/.venv/bin/python bash scripts/e2e.sh

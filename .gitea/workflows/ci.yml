@@ -33,3 +33,52 @@ jobs:
           python3 -m venv /tmp/venv
           /tmp/venv/bin/pip install -q -r backend/requirements.txt
           cd backend && /tmp/venv/bin/python -m unittest discover -s tests -v
+
+  smoke:
+    # Real scanner binaries against loopback only (gitleaks + nmap).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - name: install deps and tools
+        shell: bash
+        run: |
+          apt-get update -qq && apt-get install -y -qq python3-venv nmap git curl >/dev/null
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q -r backend/requirements.txt
+          v=8.30.1; sha=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          curl -fsSL --retry 5 -o /tmp/gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz"
+          echo "$sha  /tmp/gl.tgz" | sha256sum -c
+          tar xzf /tmp/gl.tgz -C /tmp gitleaks
+      - name: scanner smoke test
+        shell: bash
+        run: |
+          export PATH="/tmp:$PATH"
+          export DATABASE_URL="sqlite:////tmp/smoke.db"
+          (cd backend && /tmp/venv/bin/python -m alembic upgrade head)
+          /tmp/venv/bin/python scripts/smoke_scanners.py
+
+  e2e:
+    # Self-contained browser e2e: sqlite + backend + built frontend + Playwright.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - name: backend deps
+        shell: bash
+        run: |
+          apt-get update -qq && apt-get install -y -qq python3-venv >/dev/null
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q -r backend/requirements.txt
+      - name: frontend deps and browser
+        shell: bash
+        run: |
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: run e2e
+        shell: bash
+        env:
+          PYTHON: /tmp/venv/bin/python
+          CI: "true"
+        run: bash scripts/e2e.sh
