@@ -10,7 +10,9 @@ type IconName =
   | "shield"
   | "flask"
   | "file"
-  | "bolt";
+  | "bolt"
+  | "users"
+  | "audit";
 
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, string> = {
@@ -23,6 +25,8 @@ function Icon({ name }: { name: IconName }) {
     flask: "M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 14h8",
     file: "M7 3h7l4 4v14H7zM14 3v4h4M9 12h6M9 16h6",
     bolt: "M13 2 4 14h6l-1 8 9-12h-6z",
+    users: "M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 2.7-5 6-5s6 2 6 5M14 15c3 0 6 1.6 6 5",
+    audit: "M7 3h10v18H7zM9 7h6M9 11h6M9 15h4",
   };
   return (
     <svg
@@ -74,6 +78,14 @@ const NAV: Array<{
   },
 ];
 
+const ADMIN_NAV = {
+  section: "Admin",
+  items: [
+    { to: "/users", label: "Users", icon: "users" as IconName, end: false },
+    { to: "/audit", label: "Audit log", icon: "audit" as IconName, end: false },
+  ],
+};
+
 function titleFor(pathname: string): string {
   const flat = NAV.flatMap((group) => group.items);
   const match = flat
@@ -86,7 +98,8 @@ function titleFor(pathname: string): string {
 }
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, role, logout } = useAuth();
+  const groups = role === "admin" ? [...NAV, ADMIN_NAV] : NAV;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -105,7 +118,7 @@ export default function Layout() {
           </span>
         </div>
         <nav className="nav">
-          {NAV.map((group) => (
+          {groups.map((group) => (
             <div key={group.section} className="nav-group">
               <span className="nav-section">{group.section}</span>
               {group.items.map((item) => (
@@ -137,6 +150,7 @@ export default function Layout() {
           <div className="topbar-user">
             <span className="avatar">{user?.slice(0, 1).toUpperCase() ?? "?"}</span>
             <span className="muted">{user}</span>
+            {role && <span className="badge">{role}</span>}
             <button className="ghost" onClick={onLogout}>
               Log out
             </button>

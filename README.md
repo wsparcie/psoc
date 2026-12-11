@@ -31,16 +31,34 @@ go through Alembic migrations in `backend/alembic/`:
 The connection URL comes from the `DATABASE_URL` environment variable, the same value
 the API uses.
 
-## Authentication
+## Authentication and roles
 
-There is a single administrator. Set `ADMIN_USERNAME`, an Argon2 hash in
+The env admin bootstraps access: set `ADMIN_USERNAME`, an Argon2 hash in
 `ADMIN_PASSWORD_HASH` and a random `SESSION_SECRET` in `.env`:
 
     cd backend && python -c "from app.security import hash_password; print(hash_password('change-me'))"
 
+Additional local users are managed by an admin at `/users` (or `POST /users`);
+each has a role:
+
+- **viewer** - read-only.
+- **operator** - queue scans, triage, remediation, API/planner actions.
+- **admin** - users, audit log, and password cracking; everything an operator can do.
+
+OIDC is optional: set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and
+`OIDC_REDIRECT_URI`, then log in via `GET /auth/oidc/login`. Only RS256 ID tokens
+are accepted; `iss`/`aud`/`exp`/`nonce` and the JWKS signature are verified. Map
+groups to roles with `OIDC_ADMIN_GROUP`/`OIDC_OPERATOR_GROUP`; new users default to
+`OIDC_DEFAULT_ROLE`.
+
 `POST /auth/login` sets an HttpOnly session cookie; `POST /auth/logout` clears it.
-Failed logins are rate limited per client and username. Every route except `/health`
-and `/auth/login` returns `401` without a valid session.
+Failed logins are rate limited per client and username. Every route except
+`/health` and the login/OIDC endpoints returns `401` without a valid session.
+Unsafe methods are refused when an `Origin` header is present and does not match
+the request host (CSRF defence-in-depth), and requests are rate limited per IP
+(`RATE_LIMIT_PER_MINUTE`). Set `SESSION_COOKIE_SECURE=true` behind HTTPS.
+
+`GET /audit` (admin) is a paginated, filterable view of the append-only audit log.
 
 ## API
 
@@ -223,6 +241,9 @@ The app is a single-page command centre with a grouped sidebar:
 - **Lab** - BloodHound/PingCastle, password audit, Wi-Fi and capa/YARA imports.
 - **Reports** - preview and download the Markdown and PDF reports.
 - **Scope** - allow/deny entries and a target check.
+- **Users** (admin) - create local accounts and change roles / active state.
+- **Audit log** (admin) - filter and page the append-only audit trail.
+- Findings are paginated (25/page) with total counts.
 
 The dev proxy sends browser navigations for paths that are both API and SPA routes
 (e.g. `/findings`, `/scope`, `/intel`, `/reports`) to the app shell, while API

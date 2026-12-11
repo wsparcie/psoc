@@ -10,6 +10,7 @@ from app.agents.planner_api import router as planner_router
 from app.agents.planner_exec import make_planner_executor
 from app.agents.vcs import GiteaVCS
 from app.api_scan.api import router as api_scan_router
+from app.audit_api import router as audit_router
 from app.auth import build_router
 from app.config import Settings
 from app.cve.api import router as cve_router
@@ -26,6 +27,7 @@ from app.reports.api import router as reports_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
+from app.users_api import router as users_router
 
 
 _UNSET = object()
@@ -43,6 +45,7 @@ def create_app(
     planner=None,
     planner_executor=None,
     api_fetcher=None,
+    oidc_transport=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
@@ -68,6 +71,7 @@ def create_app(
         app.state.session_factory, tools=app.state.tools
     )
     app.state.api_fetcher = api_fetcher
+    app.state.oidc_transport = oidc_transport
     if remediation_vcs is _UNSET:
         remediation_vcs = GiteaVCS.from_env()
     app.state.remediation_vcs = remediation_vcs
@@ -84,7 +88,7 @@ def create_app(
         session_cookie=settings.session_cookie,
         max_age=settings.session_max_age,
         same_site="lax",
-        https_only=False,
+        https_only=settings.session_https_only,
     )
     app.add_middleware(SecurityHeadersMiddleware)
 
@@ -103,6 +107,8 @@ def create_app(
     app.include_router(detection_router)
     app.include_router(agents_router)
     app.include_router(planner_router)
+    app.include_router(users_router)
+    app.include_router(audit_router)
     app.include_router(api_scan_router)
     app.include_router(insights_router)
     app.include_router(reports_router)

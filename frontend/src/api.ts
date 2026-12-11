@@ -1,8 +1,11 @@
 import type {
   Alert,
   ApiDiscoverResult,
+  AppUser,
+  AuditPage,
   Cve,
   CveMatch,
+  CurrentUser,
   Detection,
   DetectionRun,
   Finding,
@@ -124,7 +127,7 @@ export const api = {
       body: JSON.stringify({ username, password }),
     }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
-  me: () => request<{ username: string | null }>("/auth/me"),
+  me: () => request<CurrentUser>("/auth/me"),
 
   // findings
   stats: () => request<Stats>("/findings/stats"),
@@ -343,6 +346,33 @@ export const api = {
     request<VerificationRun>(`/findings/${findingId}/poc/verify`, {
       method: "POST",
     }),
+
+  // users (admin)
+  users: () => request<AppUser[]>("/users"),
+  createUser: (payload: {
+    username: string;
+    password: string;
+    role: string;
+    email?: string;
+  }) =>
+    request<AppUser>("/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateUser: (
+    id: number,
+    payload: { role?: string; active?: boolean; password?: string; email?: string },
+  ) =>
+    request<AppUser>(`/users/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteUser: (id: number) =>
+    request<void>(`/users/${id}`, { method: "DELETE" }),
+
+  // audit (admin)
+  audit: (params: Record<string, string | number | boolean | undefined> = {}) =>
+    request<AuditPage>(`/audit${query(params)}`),
 
   // reports
   downloadMarkdown: () => download("/reports/findings.md", "findings.md"),

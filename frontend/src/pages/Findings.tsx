@@ -12,7 +12,7 @@ import {
   fmtDate,
   useFetch,
 } from "../components/ui";
-import type { Finding } from "../types";
+import type { Finding, Stats } from "../types";
 
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
 const STATUSES = [
@@ -23,6 +23,8 @@ const STATUSES = [
   "fixed",
   "reopened",
 ];
+
+const PAGE_SIZE = 25;
 
 const IMPORT_SAMPLE = `{
   "title": "Weak TLS configuration",
@@ -41,6 +43,7 @@ export default function Findings() {
   const [kev, setKev] = useState("");
   const [query, setQuery] = useState("");
   const [showImport, setShowImport] = useState(false);
+  const [page, setPage] = useState(0);
 
   const { data, error, loading, reload } = useFetch<Finding[]>(
     () =>
@@ -49,18 +52,26 @@ export default function Findings() {
         severity: severity || undefined,
         status: status || undefined,
         kev: kev || undefined,
-        limit: 500,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
       }),
-    [severity, status, kev, query],
+    [severity, status, kev, query, page],
   );
-
+  const stats = useFetch<Stats>(() => api.stats(), []);
   const findings = data ?? [];
+  const total = stats.data?.total ?? findings.length;
+  const from = total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const to = Math.min(page * PAGE_SIZE + PAGE_SIZE, total);
+  const update = (fn: () => void) => {
+    fn();
+    setPage(0);
+  };
 
   return (
     <div className="stack">
       <Panel
         title="Findings"
-        subtitle={`${findings.length} shown`}
+        subtitle={`${total} findings`}
         actions={
           <button className="ghost" onClick={() => setShowImport((value) => !value)}>
             {showImport ? "Close import" : "Import finding"}
@@ -71,9 +82,12 @@ export default function Findings() {
           <input
             placeholder="Search title or location"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => update(() => setQuery(event.target.value))}
           />
-          <select value={severity} onChange={(event) => setSeverity(event.target.value)}>
+          <select
+            value={severity}
+            onChange={(event) => update(() => setSeverity(event.target.value))}
+          >
             <option value="">All severities</option>
             {SEVERITIES.map((value) => (
               <option key={value} value={value}>
@@ -81,7 +95,10 @@ export default function Findings() {
               </option>
             ))}
           </select>
-          <select value={status} onChange={(event) => setStatus(event.target.value)}>
+          <select
+            value={status}
+            onChange={(event) => update(() => setStatus(event.target.value))}
+          >
             <option value="">All statuses</option>
             {STATUSES.map((value) => (
               <option key={value} value={value}>
@@ -89,7 +106,7 @@ export default function Findings() {
               </option>
             ))}
           </select>
-          <select value={kev} onChange={(event) => setKev(event.target.value)}>
+          <select value={kev} onChange={(event) => update(() => setKev(event.target.value))}>
             <option value="">KEV: any</option>
             <option value="true">KEV only</option>
             <option value="false">Not KEV</option>
@@ -162,6 +179,28 @@ export default function Findings() {
             </table>
           </div>
         )}
+
+        <div className="row spread">
+          <span className="muted small">
+            {from}–{to} of {total}
+          </span>
+          <div className="row">
+            <button
+              className="ghost small"
+              onClick={() => setPage(Math.max(0, page - 1))}
+              disabled={page === 0}
+            >
+              Previous
+            </button>
+            <button
+              className="ghost small"
+              onClick={() => setPage(page + 1)}
+              disabled={to >= total}
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </Panel>
     </div>
   );

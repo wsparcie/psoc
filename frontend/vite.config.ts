@@ -48,6 +48,8 @@ const API_PREFIXES = [
   "/plans",
   "/api",
   "/graph",
+  "/users",
+  "/audit",
 ];
 
 // Some paths are both API routes and SPA routes. A browser navigation

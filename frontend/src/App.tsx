@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from "./auth";
 import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
 import Automation from "./pages/Automation";
+import Audit from "./pages/Audit";
+import Users from "./pages/Users";
 import FindingDetail from "./pages/FindingDetail";
 import Findings from "./pages/Findings";
 import Intel from "./pages/Intel";
@@ -48,6 +50,8 @@ function AppRoutes() {
         <Route path="soc" element={<Soc />} />
         <Route path="lab" element={<Lab />} />
         <Route path="reports" element={<Reports />} />
+        <Route path="users" element={<Users />} />
+        <Route path="audit" element={<Audit />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

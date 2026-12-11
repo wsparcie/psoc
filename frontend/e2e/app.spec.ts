@@ -51,3 +51,16 @@ test("automation page exposes the agent tools", async ({ page }) => {
     await expect(page.getByRole("tab", { name: tab })).toBeVisible();
   }
 });
+
+test("admin sees user and audit views", async ({ page }) => {
+  await login(page);
+  await expect(page.getByRole("link", { name: "Users" })).toBeVisible();
+  await page.getByRole("link", { name: "Audit log" }).click();
+  await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
+});
+
+test("findings page is paginated", async ({ page }) => {
+  await login(page);
+  await page.getByRole("link", { name: "Findings" }).first().click();
+  await expect(page.getByText(/1–\d+ of \d+/)).toBeVisible();
+});

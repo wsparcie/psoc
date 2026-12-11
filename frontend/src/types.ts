@@ -330,3 +330,38 @@ export interface FuzzResult {
   }>;
   findings_created: number;
 }
+
+export interface CurrentUser {
+  username: string | null;
+  role: string;
+  user_id: number | null;
+}
+
+export interface AppUser {
+  id: number;
+  username: string;
+  role: string;
+  active: boolean;
+  provider: string;
+  email: string | null;
+  display_name: string | null;
+  created_at: string | null;
+  last_login_at: string | null;
+}
+
+export interface AuditEntry {
+  id: number;
+  action: string;
+  actor: string;
+  target: string | null;
+  detail: Record<string, unknown> | null;
+  ip: string | null;
+  created_at: string | null;
+}
+
+export interface AuditPage {
+  items: AuditEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+}
