@@ -166,6 +166,10 @@ never gets a shell and never runs a tool itself; a human gates every step.
   and exposure as findings.
 - `POST /api/openapi/import {"target", "document"}` parses a supplied spec offline
   (no request) and stores its endpoints.
+- `POST /api/openapi/probe {"target", "document", "approved": true}` generates
+  safe GET/HEAD requests for documented endpoints without path parameters (bounded)
+  and records 5xx / reachable-sensitive-path findings. Requires approval; optional
+  `bearer_token` is sent to the owned API and never stored.
 - `POST /api/jwt/analyze {"token"}` decodes a JWT (never verifies or cracks it) and
   flags `alg=none`, missing/expired/long-lived `exp`, and missing `iss`/`aud`.
 - `POST /api/fuzz {"target", "approved": true}` requests a short fixed list of
@@ -184,6 +188,15 @@ else.
   human-approved. Exploitation is never automated.
 - `GET /graph` returns an attack-surface graph: nodes for assets, findings, alerts,
   CVEs and hosts, with `affects`, `references`, `observed_on` and `targets` edges.
+
+## Notifications
+
+Set `WEBHOOK_URL` to POST a small JSON payload for each **new high/critical
+finding** (summary fields only; never reproduction/impact or secrets). Off by
+default, and a failing webhook never breaks the request. Example Discord/Slack-
+compatible body:
+
+    {"text": "[HIGH] Weak TLS configuration", "finding": {"id": 1, "severity": "high", ...}}
 
 ## Reports
 
@@ -244,7 +257,8 @@ The app is a single-page command centre with a grouped sidebar:
 - **CVE & Intel** - CVE library (filter, match to assets) and Shodan/Censys/ZoomEye
   lookups for in-scope assets.
 - **SOC** - alerts (Wazuh/Suricata ingestion), risk by host, MITRE-mapped
-  detection tests with explicit approval, and the attack-surface graph.
+  detection tests with explicit approval, and an attack-surface graph (SVG
+  visualisation + node/edge tables).
 - **Lab** - BloodHound/PingCastle, password audit, Wi-Fi and capa/YARA imports.
 - **Reports** - preview and download the Markdown and PDF reports.
 - **Scope** - allow/deny entries and a target check.
@@ -281,6 +295,17 @@ scope policy as the web app:
 Point an MCP client at the command above with `DATABASE_URL` set the same way as
 the API. Tool output is plain text/JSON (scanned data is never treated as
 instructions or rendered as HTML).
+
+MCP is also available over HTTP (streamable transport) at `POST /mcp`, separate
+from the browser session and protected by a static bearer token:
+
+    MCP_HTTP_TOKEN=... uvicorn app.main:app
+    curl -s -H "Authorization: Bearer $MCP_HTTP_TOKEN" -H 'Content-Type: application/json' \
+      -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
+      http://127.0.0.1:8000/mcp
+    # echo the returned Mcp-Session-Id on later requests; DELETE /mcp ends it
+
+`GET /mcp` (server-initiated stream) is not offered; notifications return `202`.
 
 ## Test
 

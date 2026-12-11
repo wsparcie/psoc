@@ -18,6 +18,7 @@ import type {
   ApiDiscoverResult,
   FuzzResult,
   JwtAnalysis,
+  OpenapiProbeResult,
   PlanRun,
 } from "../types";
 
@@ -248,6 +249,27 @@ function Discovery() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ApiDiscoverResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [spec, setSpec] = useState<Record<string, unknown> | null>(null);
+  const [probeApproved, setProbeApproved] = useState(false);
+  const [probeBusy, setProbeBusy] = useState(false);
+  const [probeResult, setProbeResult] = useState<OpenapiProbeResult | null>(null);
+  const [probeError, setProbeError] = useState<string | null>(null);
+
+  const runProbe = async () => {
+    if (!spec) return;
+    setProbeBusy(true);
+    setProbeError(null);
+    setProbeResult(null);
+    try {
+      setProbeResult(
+        await api.probeOpenapi(target, spec, probeApproved, token || undefined),
+      );
+    } catch (err) {
+      setProbeError(errorMessage(err));
+    } finally {
+      setProbeBusy(false);
+    }
+  };
 
   const run = async (event: FormEvent) => {
     event.preventDefault();
@@ -295,15 +317,65 @@ function Discovery() {
             placeholder={SPEC_SAMPLE}
             buttonLabel="Import spec"
             onSubmit={async (value) => {
-              const imported = await api.importOpenapi(
-                target,
-                value as Record<string, unknown>,
-              );
+              const document = value as Record<string, unknown>;
+              const imported = await api.importOpenapi(target, document);
+              setSpec(document);
               setResult(imported);
               return `${imported.endpoints.length} endpoints imported`;
             }}
           />
         </div>
+      </Panel>
+
+      <Panel
+        title="Probe documented endpoints"
+        subtitle="Sends GET/HEAD to documented endpoints without path parameters. Explicit approval required; nothing is exploited."
+      >
+        <div className="row">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={probeApproved}
+              onChange={(event) => setProbeApproved(event.target.checked)}
+            />
+            I approve this active probe
+          </label>
+          <button
+            className="primary"
+            onClick={runProbe}
+            disabled={!spec || !probeApproved || probeBusy}
+          >
+            {probeBusy ? "Probing…" : "Probe GET endpoints"}
+          </button>
+          {!spec && <span className="muted small">Import a spec first.</span>}
+        </div>
+        {probeError && <Notice tone="error">{probeError}</Notice>}
+        {probeResult && (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Path</th>
+                  <th className="num">Status</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                {probeResult.requests.map((row) => (
+                  <tr key={`${row.method} ${row.path}`}>
+                    <td className="mono">{row.method}</td>
+                    <td className="mono">{row.path}</td>
+                    <td className="num">{row.status}</td>
+                    <td className="small">
+                      {row.finding ?? <span className="muted">—</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Panel>
 
       {result && (

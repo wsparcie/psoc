@@ -17,6 +17,7 @@ import type {
   Job,
   JobLog,
   JwtAnalysis,
+  OpenapiProbeResult,
   PipelineDiff,
   PlanRun,
   PocPlan,
@@ -335,6 +336,21 @@ export const api = {
     request<ApiDiscoverResult>("/api/openapi/import", {
       method: "POST",
       body: JSON.stringify({ target, document }),
+    }),
+  probeOpenapi: (
+    target: string,
+    document: Record<string, unknown>,
+    approved: boolean,
+    bearerToken?: string,
+  ) =>
+    request<OpenapiProbeResult>("/api/openapi/probe", {
+      method: "POST",
+      body: JSON.stringify({
+        target,
+        document,
+        approved,
+        ...(bearerToken ? { bearer_token: bearerToken } : {}),
+      }),
     }),
   analyzeJwt: (token: string) =>
     request<JwtAnalysis>("/api/jwt/analyze", {

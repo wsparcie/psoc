@@ -405,6 +405,30 @@ function GraphPanel() {
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!data) return null;
 
+  const types = Array.from(new Set(data.nodes.map((node) => node.type))).sort();
+  const byType: Record<string, Array<{ id: string; label: string }>> = {};
+  for (const node of data.nodes) {
+    (byType[node.type] ??= []).push(node);
+  }
+  const width = 900;
+  const tallest = types.reduce(
+    (max, type) => Math.max(max, byType[type].length),
+    0,
+  );
+  const height = Math.max(320, tallest * 26 + 40);
+  const colWidth = width / Math.max(types.length, 1);
+  const positions: Record<string, { x: number; y: number }> = {};
+  types.forEach((type, column) => {
+    const items = byType[type];
+    const gap = Math.min(26, (height - 50) / Math.max(items.length, 1));
+    items.forEach((node, index) => {
+      positions[node.id] = {
+        x: colWidth * column + colWidth / 2,
+        y: 28 + index * gap,
+      };
+    });
+  });
+
   return (
     <div className="stack">
       <Panel
@@ -424,6 +448,64 @@ function GraphPanel() {
           {Object.entries(data.counts.by_type).map(([type, count]) => (
             <span key={type} className="badge">
               {type}: {count}
+            </span>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel
+        title="Visualisation"
+        subtitle="Nodes are grouped by type; lines are relationships."
+      >
+        <div className="graph-wrap">
+          <svg
+            className="graph-svg"
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-label="Attack-surface graph"
+          >
+            {data.edges.map((edge, index) => {
+              const from = positions[edge.source];
+              const to = positions[edge.target];
+              if (!from || !to) return null;
+              return (
+                <line
+                  key={`edge-${index}`}
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                  className="graph-edge"
+                />
+              );
+            })}
+            {data.nodes.map((node) => {
+              const point = positions[node.id];
+              if (!point) return null;
+              const label =
+                node.label.length > 18
+                  ? `${node.label.slice(0, 17)}…`
+                  : node.label;
+              return (
+                <g key={node.id}>
+                  <circle
+                    cx={point.x}
+                    cy={point.y}
+                    r={7}
+                    className={`graph-node graph-${node.type}`}
+                  />
+                  <text x={point.x + 10} y={point.y + 4} className="graph-label">
+                    {label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+        <div className="row">
+          {types.map((type) => (
+            <span key={type} className="badge">
+              {type}
             </span>
           ))}
         </div>

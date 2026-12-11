@@ -1218,3 +1218,51 @@ button.block {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- attack graph ---------- */
+
+.graph-wrap {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #070b12;
+}
+
+.graph-svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+}
+
+.graph-edge {
+  stroke: #2f3d55;
+  stroke-width: 1;
+}
+
+.graph-label {
+  fill: #aab7cc;
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.graph-node {
+  stroke: #0b0f17;
+  stroke-width: 2;
+}
+
+.graph-asset {
+  fill: #38bdf8;
+}
+.graph-finding {
+  fill: #f87171;
+}
+.graph-alert {
+  fill: #fbbf24;
+}
+.graph-cve {
+  fill: #c084fc;
+}
+.graph-host {
+  fill: #34d399;
+}

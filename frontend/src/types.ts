@@ -307,6 +307,19 @@ export interface ApiDiscoverResult {
   findings_created: number;
 }
 
+export interface OpenapiProbeResult {
+  target: string;
+  base_url: string;
+  requests: Array<{
+    method: string;
+    path: string;
+    url: string;
+    status: number;
+    finding?: string;
+  }>;
+  findings_created: number;
+}
+
 export interface JwtAnalysis {
   header: Record<string, unknown>;
   payload: Record<string, unknown>;

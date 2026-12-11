@@ -200,6 +200,14 @@ def import_finding(
     session.commit()
     session.refresh(finding)
 
+    if created and finding.severity in (Severity.high, Severity.critical):
+        notifier = getattr(request.app.state, "notifier", None)
+        if notifier is not None:
+            try:
+                notifier.notify_finding(finding)
+            except Exception:
+                pass
+
     if created:
         return JSONResponse(
             status_code=http_status.HTTP_201_CREATED,

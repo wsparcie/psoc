@@ -23,6 +23,9 @@ from app.jobs.pipeline_api import router as pipeline_router
 from app.jobs.pipeline import make_executor
 from app.jobs.tools import default_tools
 from app.llm.client import LLMClient
+from app.mcp.http_api import router as mcp_router
+from app.mcp.server import McpServer
+from app.notify import WebhookNotifier
 from app.reports.api import router as reports_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
@@ -46,6 +49,7 @@ def create_app(
     planner_executor=None,
     api_fetcher=None,
     oidc_transport=None,
+    notifier=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
@@ -72,6 +76,13 @@ def create_app(
     )
     app.state.api_fetcher = api_fetcher
     app.state.oidc_transport = oidc_transport
+    app.state.mcp_http = McpServer(
+        app.state.session_factory, allow_actions=settings.mcp_allow_actions
+    )
+    app.state.mcp_sessions = {}
+    app.state.notifier = (
+        notifier if notifier is not None else WebhookNotifier(settings.webhook_url)
+    )
     if remediation_vcs is _UNSET:
         remediation_vcs = GiteaVCS.from_env()
     app.state.remediation_vcs = remediation_vcs
@@ -111,6 +122,7 @@ def create_app(
     app.include_router(audit_router)
     app.include_router(api_scan_router)
     app.include_router(insights_router)
+    app.include_router(mcp_router)
     app.include_router(reports_router)
     app.include_router(intel_router)
     app.include_router(lab_router)

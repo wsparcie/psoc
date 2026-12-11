@@ -36,6 +36,11 @@ class Settings:
     oidc_operator_group: str = ""
     oidc_default_role: str = "viewer"
     oidc_post_login_redirect: str = "/"
+    # MCP over HTTP (streamable). Bearer token required; empty disables it.
+    mcp_http_token: str = ""
+    mcp_allow_actions: bool = False
+    # Optional outbound webhook for high/critical findings (off when empty).
+    webhook_url: str = ""
 
     @property
     def oidc_enabled(self) -> bool:
@@ -71,4 +76,8 @@ class Settings:
             oidc_operator_group=os.environ.get("OIDC_OPERATOR_GROUP", ""),
             oidc_default_role=os.environ.get("OIDC_DEFAULT_ROLE", "viewer"),
             oidc_post_login_redirect=os.environ.get("OIDC_POST_LOGIN_REDIRECT", "/"),
+            mcp_http_token=os.environ.get("MCP_HTTP_TOKEN", ""),
+            mcp_allow_actions=os.environ.get("SOC_MCP_ALLOW_ACTIONS", "").lower()
+            in _TRUE,
+            webhook_url=os.environ.get("WEBHOOK_URL", ""),
         )

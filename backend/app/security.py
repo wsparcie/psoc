@@ -22,6 +22,7 @@ PUBLIC_PATHS = frozenset(
         "/auth/login",
         "/auth/oidc/login",
         "/auth/oidc/callback",
+        "/mcp",
     }
 )
 

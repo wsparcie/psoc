@@ -11,6 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.api_scan.http import FetchResponse
 from app.api_scan.openapi import parse_spec
+from app.api_scan.openapi_probe import build_requests
 from app.config import Settings
 from app.db import Base
 from app.main import create_app
@@ -43,6 +44,10 @@ class FakeFetcher:
             return FetchResponse(200, {}, json.dumps(OPENAPI))
         if method == "POST" and url.endswith("/graphql"):
             return FetchResponse(200, {}, json.dumps(GRAPHQL_OK))
+        if method == "GET" and url.endswith("/public"):
+            return FetchResponse(200, {}, "ok")
+        if method == "GET" and url.endswith("/admin"):
+            return FetchResponse(500, {}, "boom")
         if method == "GET" and url.endswith("/.env"):
             return FetchResponse(200, {}, "DB_PASSWORD=hunter2")
         if method == "GET" and url.endswith("/actuator/env"):
@@ -149,6 +154,60 @@ class ApiScanTest(unittest.TestCase):
         response = self.client.post(
             "/api/openapi/import",
             json={"target": "evil.example", "document": spec},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_build_requests_only_safe_gets(self):
+        spec = {
+            "openapi": "3.0.0",
+            "paths": {
+                "/public": {"get": {}},
+                "/make": {"post": {}},
+                "/item/{id}": {"get": {}},
+            },
+        }
+        requests = build_requests(spec, "https://api.lab.test")
+        self.assertEqual([r["path"] for r in requests], ["/public"])
+
+    def test_openapi_probe_requires_approval(self):
+        spec = {"openapi": "3.0.0", "paths": {"/public": {"get": {}}}}
+        response = self.client.post(
+            "/api/openapi/probe",
+            json={"target": "api.lab.test", "document": spec, "approved": False},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.fetcher.calls, [])
+
+    def test_openapi_probe_reports_server_errors(self):
+        spec = {
+            "openapi": "3.0.0",
+            "paths": {
+                "/public": {"get": {}},
+                "/admin": {"get": {}},
+                "/make": {"post": {}},
+            },
+        }
+        response = self.client.post(
+            "/api/openapi/probe",
+            json={
+                "target": "api.lab.test",
+                "document": spec,
+                "approved": True,
+                "bearer_token": "tok",
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(len(body["requests"]), 2)
+        self.assertGreaterEqual(body["findings_created"], 1)
+        auth = [(headers or {}).get("Authorization") for _, _, headers in self.fetcher.calls]
+        self.assertIn("Bearer tok", auth)
+
+    def test_openapi_probe_refuses_out_of_scope(self):
+        spec = {"openapi": "3.0.0", "paths": {"/public": {"get": {}}}}
+        response = self.client.post(
+            "/api/openapi/probe",
+            json={"target": "evil.example", "document": spec, "approved": True},
         )
         self.assertEqual(response.status_code, 403)
 
