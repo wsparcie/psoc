@@ -181,6 +181,29 @@ calls are proxied to the backend. The production build injects a strict
 Content-Security-Policy (no `unsafe-inline` or `unsafe-eval`) and the UI never uses
 `dangerouslySetInnerHTML`; scanned text is rendered as plain text only.
 
+## MCP server
+
+A dependency-free Model Context Protocol server lets external agents read the
+centre's data over stdio (JSON-RPC 2.0). It reuses the same database models and
+scope policy as the web app:
+
+    cd backend
+    python -m app.mcp            # newline-delimited JSON on stdin/stdout
+
+- **Tools (read-only):** `list_findings`, `get_finding`, `finding_stats`,
+  `list_cves`, `get_cve`, `list_alerts`, `risk_by_host`, `list_jobs`, `get_job`,
+  `get_job_logs`, `list_scope`, `check_scope`, `list_detections`,
+  `list_schedules`, `findings_report_markdown`.
+- **Resources:** `soc://report/findings.md` (Markdown), `soc://risk`,
+  `soc://scope`, `soc://findings` (JSON).
+- **Actions are off by default.** Set `SOC_MCP_ALLOW_ACTIONS=1` to add
+  `queue_scan`, which still passes the normal scope check before a job is
+  queued. The server never executes a tool itself; a separate worker runs jobs.
+
+Point an MCP client at the command above with `DATABASE_URL` set the same way as
+the API. Tool output is plain text/JSON (scanned data is never treated as
+instructions or rendered as HTML).
+
 ## Test
 
     cd backend && python -m unittest discover -s tests
