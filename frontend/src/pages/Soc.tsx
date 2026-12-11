@@ -1,0 +1,398 @@
+import { useState, type FormEvent } from "react";
+import { api } from "../api";
+import {
+  Empty,
+  JsonImport,
+  Notice,
+  Panel,
+  SeverityBadge,
+  Spinner,
+  Tabs,
+  errorMessage,
+  fmtDate,
+  useFetch,
+} from "../components/ui";
+import type { Alert, Detection, DetectionRun, RiskRow } from "../types";
+
+const SEVERITIES = ["critical", "high", "medium", "low", "info"];
+
+type Tab = "alerts" | "risk" | "detections" | "ingest";
+
+const WAZUH_SAMPLE = `[
+  {
+    "id": "1700000001",
+    "timestamp": "2026-01-01T10:00:00Z",
+    "rule": {
+      "id": "5710",
+      "description": "sshd brute force",
+      "level": 10,
+      "mitre": { "id": ["T1110"] }
+    },
+    "agent": { "name": "web01.lab.test", "ip": "10.0.0.5" }
+  }
+]`;
+
+const SURICATA_SAMPLE = `[
+  {
+    "timestamp": "2026-01-01T10:00:00Z",
+    "event_type": "alert",
+    "src_ip": "10.0.0.5",
+    "dest_ip": "10.0.0.9",
+    "community_id": "1:abc123",
+    "alert": {
+      "signature": "ET SCAN potential port scan",
+      "signature_id": 2000001,
+      "severity": 1,
+      "category": "Attempted Information Leak",
+      "metadata": { "mitre_technique_id": ["T1046"] }
+    }
+  }
+]`;
+
+function asArray(value: unknown): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new Error("expected a JSON array");
+  }
+  return value;
+}
+
+export default function Soc() {
+  const [tab, setTab] = useState<Tab>("alerts");
+  return (
+    <div className="stack">
+      <Tabs<Tab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "alerts", label: "Alerts" },
+          { id: "risk", label: "Risk" },
+          { id: "detections", label: "Detections" },
+          { id: "ingest", label: "Ingest" },
+        ]}
+      />
+      {tab === "alerts" && <Alerts />}
+      {tab === "risk" && <Risk />}
+      {tab === "detections" && <Detections />}
+      {tab === "ingest" && <Ingest />}
+    </div>
+  );
+}
+
+function Alerts() {
+  const [source, setSource] = useState("");
+  const [severity, setSeverity] = useState("");
+  const [host, setHost] = useState("");
+
+  const { data, error, loading } = useFetch<Alert[]>(
+    () =>
+      api.alerts({
+        source: source || undefined,
+        severity: severity || undefined,
+        host: host || undefined,
+        limit: 300,
+      }),
+    [source, severity, host],
+  );
+  const alerts = data ?? [];
+
+  return (
+    <Panel
+      title="Alert queue"
+      subtitle="Wazuh and Suricata, deduplicated by (source, external_id)."
+    >
+      <div className="filters">
+        <input
+          placeholder="Filter by host"
+          value={host}
+          onChange={(event) => setHost(event.target.value)}
+        />
+        <select value={source} onChange={(event) => setSource(event.target.value)}>
+          <option value="">All sources</option>
+          <option value="wazuh">wazuh</option>
+          <option value="suricata">suricata</option>
+        </select>
+        <select value={severity} onChange={(event) => setSeverity(event.target.value)}>
+          <option value="">All severities</option>
+          {SEVERITIES.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {loading ? (
+        <Spinner />
+      ) : error ? (
+        <Notice tone="error">{error}</Notice>
+      ) : alerts.length === 0 ? (
+        <Empty>No alerts. Ingest some from the Ingest tab.</Empty>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Severity</th>
+                <th>Title</th>
+                <th>Host</th>
+                <th>MITRE</th>
+                <th>Event time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {alerts.map((alert) => (
+                <tr key={alert.id}>
+                  <td>
+                    <span className="badge">{alert.source}</span>
+                  </td>
+                  <td>
+                    <SeverityBadge severity={alert.severity} />
+                  </td>
+                  <td>{alert.title ?? "—"}</td>
+                  <td className="mono">{alert.host ?? "—"}</td>
+                  <td className="mono small">{alert.mitre.join(", ") || "—"}</td>
+                  <td className="muted small">{fmtDate(alert.event_time)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function Risk() {
+  const { data, error, loading } = useFetch<RiskRow[]>(() => api.risk(), []);
+  const rows = data ?? [];
+
+  return (
+    <Panel
+      title="Risk by host"
+      subtitle="Weighted alerts and findings; KEV findings score higher."
+    >
+      {loading ? (
+        <Spinner />
+      ) : error ? (
+        <Notice tone="error">{error}</Notice>
+      ) : rows.length === 0 ? (
+        <Empty>No risk data yet.</Empty>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Host</th>
+                <th>Level</th>
+                <th className="num">Score</th>
+                <th className="num">Alerts</th>
+                <th className="num">Findings</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.host}>
+                  <td className="mono">{row.host}</td>
+                  <td>
+                    <SeverityBadge
+                      severity={row.level === "none" ? null : row.level}
+                    />
+                  </td>
+                  <td className="num">{row.score}</td>
+                  <td className="num">{row.alerts}</td>
+                  <td className="num">{row.findings}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function Detections() {
+  const { data, error, loading, reload } = useFetch<Detection[]>(
+    () => api.detections(),
+    [],
+  );
+  const [name, setName] = useState("");
+  const [technique, setTechnique] = useState("");
+  const [description, setDescription] = useState("");
+  const [safe, setSafe] = useState(true);
+  const [approved, setApproved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [runResult, setRunResult] = useState<DetectionRun | null>(null);
+
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setFormError(null);
+    try {
+      await api.createDetection({
+        name,
+        technique_id: technique,
+        description: description || undefined,
+        safe,
+      });
+      setName("");
+      setTechnique("");
+      setDescription("");
+      reload();
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const run = async (id: number) => {
+    setBusy(true);
+    setFormError(null);
+    setRunResult(null);
+    try {
+      setRunResult(await api.runDetection(id, approved));
+      reload();
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack">
+      <Panel
+        title="Detection tests"
+        subtitle="Safe test cases mapped to MITRE ATT&CK. Running checks ingested alerts only; it never attacks a target."
+      >
+        <form className="inline-form" onSubmit={create}>
+          <input
+            placeholder="name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+          />
+          <input
+            placeholder="technique id, e.g. T1110"
+            value={technique}
+            onChange={(event) => setTechnique(event.target.value)}
+            required
+          />
+          <input
+            placeholder="description (optional)"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={safe}
+              onChange={(event) => setSafe(event.target.checked)}
+            />
+            safe
+          </label>
+          <button type="submit" className="primary" disabled={busy}>
+            Add test
+          </button>
+        </form>
+
+        <label className="check approval">
+          <input
+            type="checkbox"
+            checked={approved}
+            onChange={(event) => setApproved(event.target.checked)}
+          />
+          I approve running the selected safe detection test
+        </label>
+
+        {formError && <Notice tone="error">{formError}</Notice>}
+        {runResult && (
+          <Notice tone={runResult.detected ? "success" : "warn"}>
+            {runResult.detected
+              ? `Detected — matching alert recorded for ${runResult.technique_id}.`
+              : `Not detected — no matching alert for ${runResult.technique_id}.`}
+          </Notice>
+        )}
+
+        {loading ? (
+          <Spinner />
+        ) : error ? (
+          <Notice tone="error">{error}</Notice>
+        ) : (data ?? []).length === 0 ? (
+          <Empty>No detection tests yet.</Empty>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Technique</th>
+                  <th>Safe</th>
+                  <th>Last run</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {data?.map((test) => (
+                  <tr key={test.id}>
+                    <td>{test.name}</td>
+                    <td className="mono">{test.technique_id}</td>
+                    <td>{test.safe ? "yes" : "no"}</td>
+                    <td className="small">
+                      {test.last_run
+                        ? `${test.last_run.detected ? "detected" : "not detected"} · ${fmtDate(test.last_run.ran_at)}`
+                        : "—"}
+                    </td>
+                    <td className="actions-cell">
+                      <button
+                        className="primary small"
+                        onClick={() => run(test.id)}
+                        disabled={busy || !approved || !test.safe}
+                      >
+                        Run
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function Ingest() {
+  return (
+    <div className="grid-2">
+      <Panel title="Ingest Wazuh alerts">
+        <JsonImport
+          label="Wazuh alert JSON array"
+          hint="Read-only; parsed into the shared alert table."
+          placeholder={WAZUH_SAMPLE}
+          buttonLabel="Ingest"
+          onSubmit={async (value) => {
+            const result = await api.ingestWazuh(asArray(value));
+            return `${result.ingested} alerts ingested`;
+          }}
+        />
+      </Panel>
+      <Panel title="Ingest Suricata EVE">
+        <JsonImport
+          label="Suricata EVE JSON array"
+          hint="Only event_type=alert records are stored."
+          placeholder={SURICATA_SAMPLE}
+          buttonLabel="Ingest"
+          onSubmit={async (value) => {
+            const result = await api.ingestSuricata(asArray(value));
+            return `${result.ingested} alerts ingested`;
+          }}
+        />
+      </Panel>
+    </div>
+  );
+}

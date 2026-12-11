@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "./api";
+import { api, UNAUTHORIZED_EVENT } from "./api";
 
 interface AuthValue {
   user: string | null;
@@ -26,6 +26,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((result) => setUser(result.username))
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const onUnauthorized = () => setUser(null);
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
 
   const login = async (username: string, password: string) => {

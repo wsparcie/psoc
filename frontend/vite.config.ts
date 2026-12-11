@@ -40,16 +40,36 @@ function proxyToApi() {
   };
 }
 
+const API_PREFIXES = [
+  "/health",
+  "/auth",
+  "/scope",
+  "/findings",
+  "/drafts",
+  "/verification",
+  "/remediations",
+  "/jobs",
+  "/pipeline",
+  "/schedules",
+  "/cves",
+  "/alerts",
+  "/risk",
+  "/detections",
+  "/intel",
+  "/reports",
+  "/ad",
+  "/password-audit",
+  "/wifi",
+  "/binary",
+];
+
 export default defineConfig({
   plugins: [react(), injectCsp()],
   server: {
     host: "0.0.0.0",
     port: 5173,
-    proxy: {
-      "/health": proxyToApi(),
-      "/auth": proxyToApi(),
-      "/scope": proxyToApi(),
-      "/findings": proxyToApi(),
-    },
+    proxy: Object.fromEntries(
+      API_PREFIXES.map((prefix) => [prefix, proxyToApi()]),
+    ),
   },
 });

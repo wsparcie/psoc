@@ -1,48 +1,28 @@
 import type { ReactNode } from "react";
-import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
+import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
 import FindingDetail from "./pages/FindingDetail";
 import Findings from "./pages/Findings";
+import Intel from "./pages/Intel";
+import JobDetail from "./pages/JobDetail";
+import Lab from "./pages/Lab";
 import Login from "./pages/Login";
+import Recon from "./pages/Recon";
+import Reports from "./pages/Reports";
 import Scope from "./pages/Scope";
-
-function Layout({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const onLogout = async () => {
-    await logout();
-    navigate("/login");
-  };
-
-  return (
-    <div className="app">
-      <header>
-        <strong>soc-center</strong>
-        <nav>
-          <Link to="/">Dashboard</Link>
-          <Link to="/findings">Findings</Link>
-          <Link to="/scope">Scope</Link>
-        </nav>
-        <span className="user">
-          {user} <button onClick={onLogout}>Log out</button>
-        </span>
-      </header>
-      <main>{children}</main>
-    </div>
-  );
-}
+import Soc from "./pages/Soc";
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
-    return <p className="muted">Loading…</p>;
+    return <div className="boot">Loading…</div>;
   }
   if (!user) {
     return <Navigate to="/login" replace />;
   }
-  return <Layout>{children}</Layout>;
+  return <>{children}</>;
 }
 
 function AppRoutes() {
@@ -50,38 +30,24 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route
-        path="/"
         element={
           <Protected>
-            <Dashboard />
+            <Layout />
           </Protected>
         }
-      />
-      <Route
-        path="/findings"
-        element={
-          <Protected>
-            <Findings />
-          </Protected>
-        }
-      />
-      <Route
-        path="/findings/:id"
-        element={
-          <Protected>
-            <FindingDetail />
-          </Protected>
-        }
-      />
-      <Route
-        path="/scope"
-        element={
-          <Protected>
-            <Scope />
-          </Protected>
-        }
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="findings" element={<Findings />} />
+        <Route path="findings/:id" element={<FindingDetail />} />
+        <Route path="scope" element={<Scope />} />
+        <Route path="recon" element={<Recon />} />
+        <Route path="recon/jobs/:id" element={<JobDetail />} />
+        <Route path="intel" element={<Intel />} />
+        <Route path="soc" element={<Soc />} />
+        <Route path="lab" element={<Lab />} />
+        <Route path="reports" element={<Reports />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
     </Routes>
   );
 }

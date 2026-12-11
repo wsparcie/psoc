@@ -159,8 +159,27 @@ and `REPO_URL` are set; otherwise the VCS remains unconfigured and the endpoint 
     npm run dev    # http://localhost:5173, proxies the API to 127.0.0.1:8000
     npm run build  # production build in frontend/dist
 
-The production build injects a strict Content-Security-Policy (no `unsafe-inline`
-or `unsafe-eval`) and the UI never uses `dangerouslySetInnerHTML`.
+The app is a single-page command centre with a grouped sidebar:
+
+- **Dashboard** - severity/status counts, per-host risk, recent findings, alerts
+  and jobs, plus a quick pipeline run.
+- **Findings** - filters (search, severity, status, KEV) and JSON import; the
+  detail view has Details, Triage drafts, Verification and Remediation tabs.
+- **Recon & Scans** - tool launcher (scope-checked), job queue with live SSE
+  logs and cancel, recon pipeline with diff, and schedules.
+- **CVE & Intel** - CVE library (filter, match to assets) and Shodan/Censys/ZoomEye
+  lookups for in-scope assets.
+- **SOC** - alerts (Wazuh/Suricata ingestion), risk by host, and MITRE-mapped
+  detection tests with explicit approval.
+- **Lab** - BloodHound/PingCastle, password audit, Wi-Fi and capa/YARA imports.
+- **Reports** - preview and download the Markdown and PDF reports.
+- **Scope** - allow/deny entries and a target check.
+
+The dev proxy sends browser navigations for paths that are both API and SPA routes
+(e.g. `/findings`, `/scope`, `/intel`, `/reports`) to the app shell, while API
+calls are proxied to the backend. The production build injects a strict
+Content-Security-Policy (no `unsafe-inline` or `unsafe-eval`) and the UI never uses
+`dangerouslySetInnerHTML`; scanned text is rendered as plain text only.
 
 ## Test
 
