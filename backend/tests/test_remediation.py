@@ -1,6 +1,7 @@
 """Tests for the remediation agent: PR only, never auto-merge, retest after merge."""
 
 import unittest
+import urllib.error
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -33,6 +34,11 @@ class FakeExecutor:
 
     def __call__(self, tool, target):
         self.calls.append((tool, target))
+
+
+class FailingVCS:
+    def open_pull_request(self, *, branch, title, patch):
+        raise urllib.error.URLError("connection refused")
 
 
 class RemediationTest(unittest.TestCase):
@@ -125,6 +131,21 @@ class RemediationTest(unittest.TestCase):
             f"/findings/{self.finding_id}/remediation", json={"patch": "x"}
         )
         self.assertEqual(response.status_code, 503)
+
+    def test_vcs_failure_returns_502(self):
+        app = create_app(
+            self.app.state.settings,
+            db_factory=self.Session,
+            verifier_executor=self.executor,
+            remediation_vcs=FailingVCS(),
+        )
+        client = TestClient(app)
+        client.post("/auth/login", json={"username": "admin", "password": PASSWORD})
+        response = client.post(
+            f"/findings/{self.finding_id}/remediation", json={"patch": "x"}
+        )
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("VCS request failed", response.json()["detail"])
 
 
 if __name__ == "__main__":

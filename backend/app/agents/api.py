@@ -1,5 +1,7 @@
 """Agent endpoints. Drafts never change a finding until a human accepts them."""
 
+import urllib.error
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from fastapi import status as http_status
@@ -299,9 +301,25 @@ def start_remediation(
             status_code=http_status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="VCS is not configured",
         )
-    remediation = create_remediation(
-        session, finding, vcs, patch=payload.patch, title=payload.title
-    )
+    try:
+        remediation = create_remediation(
+            session, finding, vcs, patch=payload.patch, title=payload.title
+        )
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail=f"VCS request failed: HTTP {exc.code}",
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail=f"VCS request failed: {exc.reason}",
+        ) from exc
+    except KeyError as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail="VCS response did not include a pull request URL",
+        ) from exc
     write_audit(
         session,
         "remediation.create",
