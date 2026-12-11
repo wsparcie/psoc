@@ -388,3 +388,24 @@ export interface SavedView {
   created_by: string;
   created_at: string | null;
 }
+
+export interface ReportSchedule {
+  id: number;
+  name: string;
+  format: string;
+  recipients: string[];
+  interval_seconds: number;
+  enabled: boolean;
+  last_run_at: string | null;
+  created_at: string | null;
+}
+
+export interface ReportRun {
+  id: number;
+  schedule_id: number | null;
+  format: string;
+  recipients: string[];
+  status: string;
+  error: string | null;
+  sent_at: string | null;
+}

@@ -262,7 +262,7 @@ The app is a single-page command centre with a grouped sidebar:
   detection tests with explicit approval, and an attack-surface graph (SVG
   visualisation + node/edge tables).
 - **Lab** - BloodHound/PingCastle, password audit, Wi-Fi and capa/YARA imports.
-- **Reports** - preview and download the Markdown and PDF reports.
+- **Reports** - preview/download Markdown and PDF, and manage scheduled email deliveries.
 - **Scope** - allow/deny entries and a target check.
 - **Saved views** - name and reload filter presets on the Findings page.
 - **Theme** - light/dark toggle (persisted in the browser).
@@ -275,6 +275,17 @@ The dev proxy sends browser navigations for paths that are both API and SPA rout
 calls are proxied to the backend. The production build injects a strict
 Content-Security-Policy (no `unsafe-inline` or `unsafe-eval`) and the UI never uses
 `dangerouslySetInnerHTML`; scanned text is rendered as plain text only.
+
+## Report scheduling
+
+- `GET/POST /report-schedules`, `DELETE /report-schedules/{id}` manage recurring
+  email deliveries of the findings report (markdown or PDF). `POST
+  /report-schedules/{id}/run` sends one immediately; `GET /report-runs` lists
+  delivery attempts.
+- `python -m app.reports.scheduler` runs due schedules (polls every
+  `REPORT_SCHEDULER_INTERVAL` seconds). Delivery uses `SMTP_HOST`/`SMTP_PORT`/
+  `MAIL_FROM` (Mailpit in development). A failed send is recorded and never stops
+  the loop.
 
 ## MCP server
 

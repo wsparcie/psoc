@@ -26,6 +26,8 @@ from app.llm.client import LLMClient
 from app.mcp.http_api import router as mcp_router
 from app.mcp.server import McpServer
 from app.notify import WebhookNotifier
+from app.reports.mailer import SmtpMailer
+from app.reports.schedules_api import router as report_schedules_router, runs_router as report_runs_router
 from app.reports.api import router as reports_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
@@ -51,6 +53,7 @@ def create_app(
     api_fetcher=None,
     oidc_transport=None,
     notifier=None,
+    mailer=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
@@ -84,6 +87,7 @@ def create_app(
     app.state.notifier = (
         notifier if notifier is not None else WebhookNotifier(settings.webhook_url)
     )
+    app.state.mailer = mailer if mailer is not None else SmtpMailer.from_env()
     if remediation_vcs is _UNSET:
         remediation_vcs = GiteaVCS.from_env()
     app.state.remediation_vcs = remediation_vcs
@@ -126,6 +130,8 @@ def create_app(
     app.include_router(insights_router)
     app.include_router(mcp_router)
     app.include_router(reports_router)
+    app.include_router(report_schedules_router)
+    app.include_router(report_runs_router)
     app.include_router(intel_router)
     app.include_router(lab_router)
     return app

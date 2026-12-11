@@ -19,6 +19,8 @@ import type {
   JwtAnalysis,
   OpenapiProbeResult,
   PipelineDiff,
+  ReportRun,
+  ReportSchedule,
   PlanRun,
   PocPlan,
   Remediation,
@@ -408,6 +410,24 @@ export const api = {
   // audit (admin)
   audit: (params: Record<string, string | number | boolean | undefined> = {}) =>
     request<AuditPage>(`/audit${query(params)}`),
+
+  // report schedules
+  reportSchedules: () => request<ReportSchedule[]>("/report-schedules"),
+  createReportSchedule: (payload: {
+    name: string;
+    format: string;
+    recipients: string[];
+    interval_seconds: number;
+  }) =>
+    request<ReportSchedule>("/report-schedules", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteReportSchedule: (id: number) =>
+    request<void>(`/report-schedules/${id}`, { method: "DELETE" }),
+  runReportSchedule: (id: number) =>
+    request<ReportRun>(`/report-schedules/${id}/run`, { method: "POST" }),
+  reportRuns: () => request<ReportRun[]>("/report-runs"),
 
   // reports
   downloadMarkdown: () => download("/reports/findings.md", "findings.md"),
