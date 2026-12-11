@@ -1,0 +1,134 @@
+"""API scanning endpoints: discovery, JWT analysis and exposure probing."""
+
+import time
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import status as http_status
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.api_scan.discover import discover_api
+from app.api_scan.fuzz import ApprovalRequired, fuzz_api
+from app.api_scan.http import default_fetcher
+from app.api_scan.jwt import analyze
+from app.audit import write_audit
+from app.db import get_session
+from app.scope import OutOfScope
+from app.scope_store import policy_from_session
+from app.security import actor, client_ip
+
+router = APIRouter(prefix="/api", tags=["api-scan"])
+
+
+class DiscoverIn(BaseModel):
+    target: str
+
+
+class JwtIn(BaseModel):
+    token: str
+
+
+class FuzzIn(BaseModel):
+    target: str
+    approved: bool = False
+
+
+def _fetcher(request: Request):
+    return getattr(request.app.state, "api_fetcher", None) or default_fetcher
+
+
+@router.post("/discover")
+def discover(
+    payload: DiscoverIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    fetcher = _fetcher(request)
+    try:
+        result = discover_api(
+            session, payload.target, fetcher, policy_from_session(session)
+        )
+    except OutOfScope as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN, detail="target not allowed"
+        ) from exc
+    except Exception as exc:  # network/parse failure is a bad gateway
+        session.rollback()
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail=f"discovery request failed: {exc}",
+        ) from exc
+    write_audit(
+        session,
+        "api.discover",
+        actor(request),
+        target=result["target"],
+        detail={
+            "openapi": bool(result.get("openapi")),
+            "graphql": bool(result.get("graphql")),
+            "findings": result.get("findings_created", 0),
+        },
+        ip=client_ip(request),
+    )
+    session.commit()
+    return result
+
+
+@router.post("/jwt/analyze")
+def jwt_analyze(payload: JwtIn) -> dict:
+    try:
+        return analyze(payload.token)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+
+
+@router.post("/fuzz")
+def fuzz(
+    payload: FuzzIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    if not payload.approved:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="explicit human approval required",
+        )
+    fetcher = _fetcher(request)
+    try:
+        result = fuzz_api(
+            session,
+            payload.target,
+            fetcher,
+            policy_from_session(session),
+            approved=True,
+            sleep=time.sleep,
+        )
+    except ApprovalRequired as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
+    except OutOfScope as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN, detail="target not allowed"
+        ) from exc
+    except Exception as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail=f"fuzz request failed: {exc}",
+        ) from exc
+    write_audit(
+        session,
+        "api.fuzz",
+        actor(request),
+        target=result["target"],
+        detail={"findings": result.get("findings_created", 0)},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return result

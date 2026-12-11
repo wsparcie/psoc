@@ -399,3 +399,54 @@ class WifiObservation(Base):
     signal: Mapped[int | None] = mapped_column(Integer)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PlanStatus(str, enum.Enum):
+    planning = "planning"
+    awaiting_approval = "awaiting_approval"
+    completed = "completed"
+    failed = "failed"
+    stopped = "stopped"
+
+
+class PlanRun(Base):
+    """A bounded, human-approved recon/scan plan proposed by an agent."""
+
+    __tablename__ = "plan_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target: Mapped[str] = mapped_column(String(1024))
+    goal: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[PlanStatus] = mapped_column(_enum(PlanStatus), default=PlanStatus.planning)
+    max_steps: Mapped[int] = mapped_column(Integer, default=6)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    steps: Mapped[list["PlanStep"]] = relationship(
+        back_populates="run",
+        cascade="all, delete-orphan",
+        order_by="PlanStep.position",
+    )
+
+
+class PlanStep(Base):
+    """One proposed step in a plan. It runs only once a human approves it."""
+
+    __tablename__ = "plan_steps"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("plan_runs.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    tool: Mapped[str] = mapped_column(String(64))
+    target: Mapped[str] = mapped_column(String(1024))
+    rationale: Mapped[str | None] = mapped_column(Text)
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    executed: Mapped[bool] = mapped_column(Boolean, default=False)
+    observation: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    run: Mapped["PlanRun"] = relationship(back_populates="steps")

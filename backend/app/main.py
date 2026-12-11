@@ -5,11 +5,16 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import db
 from app.agents.api import router as agents_router
+from app.agents.planner import planner_from_client
+from app.agents.planner_api import router as planner_router
+from app.agents.planner_exec import make_planner_executor
 from app.agents.vcs import GiteaVCS
+from app.api_scan.api import router as api_scan_router
 from app.auth import build_router
 from app.config import Settings
 from app.cve.api import router as cve_router
 from app.findings_api import router as findings_router
+from app.insights_api import router as insights_router
 from app.intel.api import router as intel_router
 from app.lab.api import router as lab_router
 from app.jobs.api import router as jobs_router
@@ -35,6 +40,9 @@ def create_app(
     remediation_vcs=_UNSET,
     intel_fetcher=None,
     password_cracker=None,
+    planner=None,
+    planner_executor=None,
+    api_fetcher=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
@@ -55,6 +63,11 @@ def create_app(
     app.state.verifier_executor = verifier_executor or make_executor(
         app.state.session_factory, tools=app.state.tools
     )
+    app.state.planner = planner if planner is not None else planner_from_client(llm)
+    app.state.planner_executor = planner_executor or make_planner_executor(
+        app.state.session_factory, tools=app.state.tools
+    )
+    app.state.api_fetcher = api_fetcher
     if remediation_vcs is _UNSET:
         remediation_vcs = GiteaVCS.from_env()
     app.state.remediation_vcs = remediation_vcs
@@ -89,6 +102,9 @@ def create_app(
     app.include_router(risk_router)
     app.include_router(detection_router)
     app.include_router(agents_router)
+    app.include_router(planner_router)
+    app.include_router(api_scan_router)
+    app.include_router(insights_router)
     app.include_router(reports_router)
     app.include_router(intel_router)
     app.include_router(lab_router)

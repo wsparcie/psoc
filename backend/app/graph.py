@@ -1,0 +1,102 @@
+"""Build an attack-surface graph linking assets, findings, alerts and CVEs."""
+
+from collections import Counter
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Alert, Asset, Cve, Finding
+
+
+def build_graph(session: Session) -> dict:
+    nodes: dict[str, dict] = {}
+    edges: list[dict] = []
+    edge_keys: set[tuple[str, str, str]] = set()
+
+    def add_node(node_id: str, node_type: str, label: str, data: dict) -> None:
+        nodes.setdefault(
+            node_id,
+            {"id": node_id, "type": node_type, "label": label, "data": data},
+        )
+
+    def add_edge(source: str, target: str, kind: str) -> None:
+        key = (source, target, kind)
+        if key in edge_keys:
+            return
+        edge_keys.add(key)
+        edges.append({"source": source, "target": target, "type": kind})
+
+    asset_nodes: dict[int, str] = {}
+    for asset in session.execute(select(Asset)).scalars():
+        node_id = f"asset:{asset.id}"
+        asset_nodes[asset.id] = node_id
+        add_node(
+            node_id,
+            "asset",
+            asset.value,
+            {"kind": asset.kind.value, "technologies": asset.technologies or []},
+        )
+
+    for finding in session.execute(select(Finding)).scalars():
+        node_id = f"finding:{finding.id}"
+        add_node(
+            node_id,
+            "finding",
+            finding.title,
+            {
+                "severity": finding.severity.value,
+                "status": finding.status.value,
+                "cve": finding.cve,
+                "kev": finding.kev,
+            },
+        )
+        if finding.asset_id in asset_nodes:
+            add_edge(node_id, asset_nodes[finding.asset_id], "affects")
+        if finding.cve:
+            cve_id = f"cve:{finding.cve}"
+            add_node(cve_id, "cve", finding.cve, {"cve": finding.cve})
+            add_edge(node_id, cve_id, "references")
+
+    cve_ids = {
+        row.cve_id: row for row in session.execute(select(Cve)).scalars()
+    }
+    for node in nodes.values():
+        if node["type"] == "cve" and node["label"] in cve_ids:
+            row = cve_ids[node["label"]]
+            node["data"] = {
+                "cve": row.cve_id,
+                "severity": row.severity.value if row.severity else None,
+                "kev": row.kev,
+                "epss": row.epss,
+            }
+
+    for alert in session.execute(select(Alert)).scalars():
+        node_id = f"alert:{alert.id}"
+        add_node(
+            node_id,
+            "alert",
+            alert.title or alert.external_id,
+            {
+                "severity": alert.severity.value,
+                "source": alert.source,
+                "mitre": alert.mitre or [],
+            },
+        )
+        if alert.asset_id in asset_nodes:
+            add_edge(node_id, asset_nodes[alert.asset_id], "observed_on")
+        elif alert.host:
+            host_id = f"host:{alert.host}"
+            add_node(host_id, "host", alert.host, {"source": "alert"})
+            add_edge(node_id, host_id, "targets")
+
+    node_list = sorted(nodes.values(), key=lambda item: (item["type"], item["label"]))
+    counts = Counter(node["type"] for node in node_list)
+    return {
+        "nodes": node_list,
+        "edges": edges,
+        "counts": {
+            "nodes": len(node_list),
+            "edges": len(edges),
+            "by_type": dict(counts),
+        },
+    }
