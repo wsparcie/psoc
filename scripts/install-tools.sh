@@ -23,9 +23,12 @@ go install github.com/gitleaks/gitleaks/v8@v8.30.1
 
 echo "== trufflehog (prebuilt) =="
 TH_VERSION=3.100.1
-curl -fsSL \
-  "https://github.com/trufflesecurity/trufflehog/releases/download/v${TH_VERSION}/trufflehog_${TH_VERSION}_linux_amd64.tar.gz" \
-  | tar xz -C "$BIN" trufflehog
+TH_SHA256=b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69
+curl -fsSL -o /tmp/trufflehog.tgz \
+  "https://github.com/trufflesecurity/trufflehog/releases/download/v${TH_VERSION}/trufflehog_${TH_VERSION}_linux_amd64.tar.gz"
+echo "${TH_SHA256}  /tmp/trufflehog.tgz" | sha256sum -c
+tar xzf /tmp/trufflehog.tgz -C "$BIN" trufflehog
+rm -f /tmp/trufflehog.tgz
 
 echo "== nmap =="
 sudo apt-get update -qq && sudo apt-get install -y -qq nmap

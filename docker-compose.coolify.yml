@@ -1,0 +1,93 @@
+# Production stack for Coolify (CT 210 coolify-server). docker-compose.yml stays for local development.
+#
+# Only the frontend (nginx) publishes a port; it serves the SPA and proxies the backend's
+# path prefixes (/health, /auth, /scope, /findings) over the stack network. The backend and
+# Postgres have no published ports. Access is VPN-only through NPM (spoc.wsparcie.dev).
+#
+# Set in Coolify (Environment Variables, runtime only, not "Buildtime"):
+#   POSTGRES_PASSWORD     database password
+#   ADMIN_USERNAME        default admin
+#   ADMIN_PASSWORD_HASH   Argon2 hash - generate with:
+#                         python -c "from app.security import hash_password; print(hash_password('...'))"
+#   SESSION_SECRET        random string that signs the session cookie
+#   LLM_BASE_URL / LLM_API_KEY / LLM_MODEL   optional OpenAI-compatible gateway for the agents
+#                         feature; without it the agents/LLM endpoints stay disabled
+#   GITEA_TOKEN / REPO_URL   optional, enables the remediation agent's real VCS patch flow;
+#                         without them remediation stays disabled
+#   AUDIT_ENCRYPTION_KEY  optional Fernet key for the password-audit feature
+#   UPSTREAM_PROXY / SHODAN_API_KEY / CENSYS_API_ID / CENSYS_API_SECRET / ZOOMEYE_API_KEY  optional
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: soc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: soc
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U soc -d soc']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://soc:${POSTGRES_PASSWORD:-}@db:5432/soc
+      REDIS_URL: redis://redis:6379/0
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TOKEN_BUDGET: ${LLM_TOKEN_BUDGET:-100000}
+      GITEA_TOKEN: ${GITEA_TOKEN:-}
+      REPO_URL: ${REPO_URL:-}
+      UPSTREAM_PROXY: ${UPSTREAM_PROXY:-}
+      SHODAN_API_KEY: ${SHODAN_API_KEY:-}
+      CENSYS_API_ID: ${CENSYS_API_ID:-}
+      CENSYS_API_SECRET: ${CENSYS_API_SECRET:-}
+      ZOOMEYE_API_KEY: ${ZOOMEYE_API_KEY:-}
+      AUDIT_ENCRYPTION_KEY: ${AUDIT_ENCRYPTION_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    # Reached through NPM (spoc.wsparcie.dev), which terminates TLS.
+    ports:
+      - '3070:80'
+    depends_on:
+      - backend
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+volumes:
+  db-data:

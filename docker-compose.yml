@@ -25,24 +25,34 @@ services:
 
   worker:
     build: ./backend
-    command: ["python", "-m", "app.jobs.worker"]
+    entrypoint: ["python", "-m", "app.jobs.worker"]
     environment: *api-env
+    cap_add: ["NET_RAW"]  # naabu SYN scan
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
 
   scheduler:
     build: ./backend
-    command: ["python", "-m", "app.jobs.scheduler"]
+    entrypoint: ["python", "-m", "app.jobs.scheduler"]
     environment: *api-env
+    depends_on:
+      db: {condition: service_healthy}
+
+  report-scheduler:
+    build: ./backend
+    entrypoint: ["python", "-m", "app.reports.scheduler"]
+    environment:
+      <<: *api-env
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      MAIL_FROM: ${MAIL_FROM:-soc-center@localhost}
     depends_on:
       db: {condition: service_healthy}
 
   frontend:
     build: ./frontend
-    ports: ["127.0.0.1:5173:5173"]
-    environment:
-      VITE_PROXY_TARGET: http://api:8000
+    ports: ["127.0.0.1:5173:80"]
     depends_on:
       api: {condition: service_healthy}
 
@@ -66,6 +76,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.21.0
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
 
 volumes:
   db:

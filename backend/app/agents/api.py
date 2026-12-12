@@ -1,6 +1,5 @@
 """Agent endpoints. Drafts never change a finding until a human accepts them."""
 
-import urllib.error
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -15,6 +14,7 @@ from app.agents.remediation import (
     mark_merged,
     retest,
 )
+from app.agents.vcs import GiteaError
 from app.agents.verification import (
     ApprovalRequired,
     ToolNotAllowed,
@@ -305,20 +305,19 @@ def start_remediation(
         remediation = create_remediation(
             session, finding, vcs, patch=payload.patch, title=payload.title
         )
-    except urllib.error.HTTPError as exc:
+    except GiteaError as exc:
+        write_audit(
+            session,
+            "remediation.failed",
+            actor(request),
+            target=finding.fingerprint,
+            detail={"finding_id": finding.id, "error": str(exc)},
+            ip=client_ip(request),
+        )
+        session.commit()
         raise HTTPException(
             status_code=http_status.HTTP_502_BAD_GATEWAY,
-            detail=f"VCS request failed: HTTP {exc.code}",
-        ) from exc
-    except urllib.error.URLError as exc:
-        raise HTTPException(
-            status_code=http_status.HTTP_502_BAD_GATEWAY,
-            detail=f"VCS request failed: {exc.reason}",
-        ) from exc
-    except KeyError as exc:
-        raise HTTPException(
-            status_code=http_status.HTTP_502_BAD_GATEWAY,
-            detail="VCS response did not include a pull request URL",
+            detail=f"could not open the remediation PR: {exc}",
         ) from exc
     write_audit(
         session,

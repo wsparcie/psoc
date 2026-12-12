@@ -1,18 +1,18 @@
 """Tests for the remediation agent: PR only, never auto-merge, retest after merge."""
 
 import unittest
-import urllib.error
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.agents.vcs import GiteaError
 from app.config import Settings
 from app.db import Base
 from app.findings_store import upsert_finding
 from app.main import create_app
-from app.models import Asset, AssetKind, Scope, ScopeKind, Severity
+from app.models import Asset, AssetKind, Remediation, Scope, ScopeKind, Severity
 from app.security import hash_password
 
 PASSWORD = "remediation-test-password"
@@ -28,17 +28,17 @@ class FakeVCS:
         return "https://git.test/pr/1"
 
 
+class FailingVCS:
+    def open_pull_request(self, *, branch, title, patch):
+        raise GiteaError("422: patch does not apply")
+
+
 class FakeExecutor:
     def __init__(self):
         self.calls = []
 
     def __call__(self, tool, target):
         self.calls.append((tool, target))
-
-
-class FailingVCS:
-    def open_pull_request(self, *, branch, title, patch):
-        raise urllib.error.URLError("connection refused")
 
 
 class RemediationTest(unittest.TestCase):
@@ -118,6 +118,23 @@ class RemediationTest(unittest.TestCase):
         self.assertEqual(retested.json()["status"], "retested")
         self.assertEqual(self.executor.calls, [("nuclei", "https://a.lab.test")])
 
+    def test_vcs_failure_returns_502_and_creates_no_remediation(self):
+        app = create_app(
+            self.app.state.settings,
+            db_factory=self.Session,
+            verifier_executor=self.executor,
+            remediation_vcs=FailingVCS(),
+        )
+        client = TestClient(app)
+        client.post("/auth/login", json={"username": "admin", "password": PASSWORD})
+        response = client.post(
+            f"/findings/{self.finding_id}/remediation",
+            json={"patch": "diff --git a/lib b/lib", "title": "Bump library"},
+        )
+        self.assertEqual(response.status_code, 502)
+        with self.Session() as session:
+            self.assertEqual(session.query(Remediation).count(), 0)
+
     def test_unavailable_without_vcs(self):
         app = create_app(
             self.app.state.settings,
@@ -131,22 +148,6 @@ class RemediationTest(unittest.TestCase):
             f"/findings/{self.finding_id}/remediation", json={"patch": "x"}
         )
         self.assertEqual(response.status_code, 503)
-
-    def test_vcs_failure_returns_502(self):
-        app = create_app(
-            self.app.state.settings,
-            db_factory=self.Session,
-            verifier_executor=self.executor,
-            remediation_vcs=FailingVCS(),
-        )
-        client = TestClient(app)
-        client.post("/auth/login", json={"username": "admin", "password": PASSWORD})
-        response = client.post(
-            f"/findings/{self.finding_id}/remediation", json={"patch": "x"}
-        )
-        self.assertEqual(response.status_code, 502)
-        self.assertIn("VCS request failed", response.json()["detail"])
-
 
 if __name__ == "__main__":
     unittest.main()
