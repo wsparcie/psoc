@@ -399,3 +399,125 @@ class WifiObservation(Base):
     signal: Mapped[int | None] = mapped_column(Integer)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PlanStatus(str, enum.Enum):
+    planning = "planning"
+    awaiting_approval = "awaiting_approval"
+    completed = "completed"
+    failed = "failed"
+    stopped = "stopped"
+
+
+class PlanRun(Base):
+    """A bounded, human-approved recon/scan plan proposed by an agent."""
+
+    __tablename__ = "plan_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target: Mapped[str] = mapped_column(String(1024))
+    goal: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[PlanStatus] = mapped_column(_enum(PlanStatus), default=PlanStatus.planning)
+    max_steps: Mapped[int] = mapped_column(Integer, default=6)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    steps: Mapped[list["PlanStep"]] = relationship(
+        back_populates="run",
+        cascade="all, delete-orphan",
+        order_by="PlanStep.position",
+    )
+
+
+class PlanStep(Base):
+    """One proposed step in a plan. It runs only once a human approves it."""
+
+    __tablename__ = "plan_steps"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("plan_runs.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    tool: Mapped[str] = mapped_column(String(64))
+    target: Mapped[str] = mapped_column(String(1024))
+    rationale: Mapped[str | None] = mapped_column(Text)
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    executed: Mapped[bool] = mapped_column(Boolean, default=False)
+    observation: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    run: Mapped["PlanRun"] = relationship(back_populates="steps")
+
+
+class Role(str, enum.Enum):
+    viewer = "viewer"
+    operator = "operator"
+    admin = "admin"
+
+
+class User(Base):
+    """A local or OIDC-backed account with a role (viewer/operator/admin)."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    role: Mapped[Role] = mapped_column(_enum(Role), default=Role.viewer)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    provider: Mapped[str] = mapped_column(String(16), default="local")
+    subject: Mapped[str | None] = mapped_column(String(255), index=True)
+    email: Mapped[str | None] = mapped_column(String(255))
+    display_name: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SavedView(Base):
+    """A named filter preset for a list page (findings, alerts, audit)."""
+
+    __tablename__ = "saved_views"
+    __table_args__ = (
+        UniqueConstraint("page", "name", name="uq_saved_views_page_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    page: Mapped[str] = mapped_column(String(32), index=True)
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ReportSchedule(Base):
+    """A recurring report delivery (markdown or PDF) over email."""
+
+    __tablename__ = "report_schedules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), default="Findings report")
+    format: Mapped[str] = mapped_column(String(16), default="markdown")
+    recipients: Mapped[list] = mapped_column(JSON, default=list)
+    interval_seconds: Mapped[int] = mapped_column(Integer, default=86400)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ReportRun(Base):
+    """One delivery attempt of a scheduled report."""
+
+    __tablename__ = "report_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    schedule_id: Mapped[int | None] = mapped_column(
+        ForeignKey("report_schedules.id", ondelete="SET NULL"), index=True
+    )
+    format: Mapped[str] = mapped_column(String(16))
+    recipients: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(16), default="sent")
+    error: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

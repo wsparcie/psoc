@@ -1,12 +1,14 @@
-"""Password checking, login rate limiting and the session guard."""
+"""Password checking, rate limiting, origin checks, roles and the session guard."""
 
 import time
 from collections import deque
+from urllib.parse import urlsplit
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from app.config import Settings
 
@@ -14,7 +16,19 @@ _hasher = PasswordHasher()
 
 # Paths that never require a session. Everything else is protected by
 # ``AuthMiddleware`` (default deny).
-PUBLIC_PATHS = frozenset({"/health", "/auth/login"})
+PUBLIC_PATHS = frozenset(
+    {
+        "/health",
+        "/auth/login",
+        "/auth/oidc/login",
+        "/auth/oidc/callback",
+        "/mcp",
+    }
+)
+
+UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+ROLE_LEVEL = {"viewer": 0, "operator": 1, "admin": 2}
 
 
 def verify_password(password_hash: str, password: str) -> bool:
@@ -28,7 +42,7 @@ def verify_password(password_hash: str, password: str) -> bool:
 
 
 def hash_password(password: str) -> str:
-    """Hash a password for the ``ADMIN_PASSWORD_HASH`` environment variable."""
+    """Hash a password for local users and ``ADMIN_PASSWORD_HASH``."""
     return _hasher.hash(password)
 
 
@@ -62,6 +76,28 @@ class LoginRateLimiter:
         self._failures.pop(key, None)
 
 
+class RequestRateLimiter:
+    """Simple per-key fixed-window request limiter (all requests, not failures)."""
+
+    def __init__(self, max_requests: int, window_seconds: int = 60, clock=time.monotonic):
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self._clock = clock
+        self._hits: dict[str, deque[float]] = {}
+
+    def allow(self, key: str) -> bool:
+        if self.max_requests <= 0:
+            return True
+        now = self._clock()
+        hits = self._hits.setdefault(key, deque())
+        while hits and hits[0] <= now - self.window_seconds:
+            hits.popleft()
+        if len(hits) >= self.max_requests:
+            return False
+        hits.append(now)
+        return True
+
+
 def client_key(request: Request, username: str) -> str:
     client = request.client.host if request.client else "unknown"
     return f"{client}:{username}"
@@ -69,6 +105,30 @@ def client_key(request: Request, username: str) -> str:
 
 def actor(request: Request) -> str:
     return request.session.get("username") or "admin"
+
+
+def session_role(request: Request, settings: Settings) -> str:
+    role = request.session.get("role")
+    if role in ROLE_LEVEL:
+        return role
+    # Sessions created before roles existed: the env admin is still an admin.
+    if request.session.get("username") == settings.admin_username:
+        return "admin"
+    return "viewer"
+
+
+def required_role(method: str, path: str) -> str:
+    """Minimum role for a method/path. Unsafe requests default to operator."""
+    clean = path.rstrip("/") or "/"
+    if clean == "/audit" or clean.startswith("/audit/"):
+        return "admin"
+    if clean == "/users" or clean.startswith("/users/"):
+        return "admin"
+    if clean.startswith("/lab/password-audit"):
+        return "admin"
+    if method in UNSAFE_METHODS:
+        return "operator"
+    return "viewer"
 
 
 def client_ip(request: Request) -> str | None:
@@ -81,7 +141,7 @@ def is_authenticated(request: Request) -> bool:
 
 
 class AuthMiddleware:
-    """Reject unauthenticated requests to every non-public path with 401.
+    """Default-deny guard: rate limit, same-origin check, auth and roles.
 
     Must be added *before* ``SessionMiddleware`` so the session is already
     populated in the request scope when this runs.
@@ -90,24 +150,64 @@ class AuthMiddleware:
     def __init__(self, app, settings: Settings):
         self.app = app
         self.settings = settings
+        self.limiter = RequestRateLimiter(settings.rate_limit_per_minute)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
-        if scope.get("path") in PUBLIC_PATHS:
+        request = Request(scope)
+        path = scope.get("path", "")
+        method = scope.get("method", "GET").upper()
+        client = request.client.host if request.client else "unknown"
+
+        if path != "/health" and not self.limiter.allow(client):
+            await JSONResponse(
+                {"detail": "rate limit exceeded"}, status_code=429
+            )(scope, receive, send)
+            return
+
+        if method in UNSAFE_METHODS:
+            origin = request.headers.get("origin")
+            if origin is not None:
+                host = request.headers.get("host", "")
+                if not _same_origin(origin, host):
+                    await JSONResponse(
+                        {"detail": "cross-origin request refused"}, status_code=403
+                    )(scope, receive, send)
+                    return
+
+        if path in PUBLIC_PATHS:
             await self.app(scope, receive, send)
             return
 
-        if not is_authenticated(Request(scope)):
-            from starlette.responses import JSONResponse
+        if not is_authenticated(request):
+            await JSONResponse({"detail": "unauthorized"}, status_code=401)(
+                scope, receive, send
+            )
+            return
 
-            response = JSONResponse({"detail": "unauthorized"}, status_code=401)
-            await response(scope, receive, send)
+        role = session_role(request, self.settings)
+        needed = required_role(method, path)
+        if ROLE_LEVEL.get(role, -1) < ROLE_LEVEL[needed]:
+            await JSONResponse(
+                {"detail": f"role {needed} required"}, status_code=403
+            )(scope, receive, send)
             return
 
         await self.app(scope, receive, send)
+
+
+def _same_origin(origin: str, host: str) -> bool:
+    if origin in ("null", ""):
+        return False
+    try:
+        parts = urlsplit(origin)
+    except ValueError:
+        return False
+    return bool(parts.netloc) and parts.netloc.lower() == host.lower()
+
 
 # Strict security headers. No 'unsafe-inline' (or 'unsafe-eval') anywhere, so
 # injected inline scripts cannot run. The frontend ships an equivalent meta CSP.

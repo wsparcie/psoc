@@ -2,13 +2,60 @@ services:
   api:
     build: ./backend
     ports: ["127.0.0.1:8000:8000"]
-    environment:
+    environment: &api-env
       DATABASE_URL: postgresql+psycopg://soc:${POSTGRES_PASSWORD:?set in .env}@db:5432/soc
       REDIS_URL: redis://redis:6379/0
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?set in .env}
       SESSION_SECRET: ${SESSION_SECRET:?set in .env}
-    depends_on: [db, redis]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build: ./backend
+    entrypoint: ["python", "-m", "app.jobs.worker"]
+    environment: *api-env
+    cap_add: ["NET_RAW"]  # naabu SYN scan
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  scheduler:
+    build: ./backend
+    entrypoint: ["python", "-m", "app.jobs.scheduler"]
+    environment: *api-env
+    depends_on:
+      db: {condition: service_healthy}
+
+  report-scheduler:
+    build: ./backend
+    entrypoint: ["python", "-m", "app.reports.scheduler"]
+    environment:
+      <<: *api-env
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      MAIL_FROM: ${MAIL_FROM:-soc-center@localhost}
+    depends_on:
+      db: {condition: service_healthy}
+
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:5173:80"]
+    depends_on:
+      api: {condition: service_healthy}
+
   db:
     image: postgres:17-alpine
     environment:
@@ -16,7 +63,23 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
       POSTGRES_DB: soc
     volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soc -d soc"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   redis:
     image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.21.0
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+
 volumes:
   db:

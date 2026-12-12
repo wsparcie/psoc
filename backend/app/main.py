@@ -5,11 +5,17 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import db
 from app.agents.api import router as agents_router
+from app.agents.planner import planner_from_client
+from app.agents.planner_api import router as planner_router
+from app.agents.planner_exec import make_planner_executor
 from app.agents.vcs import GiteaVCS
+from app.api_scan.api import router as api_scan_router
+from app.audit_api import router as audit_router
 from app.auth import build_router
 from app.config import Settings
 from app.cve.api import router as cve_router
 from app.findings_api import router as findings_router
+from app.insights_api import router as insights_router
 from app.intel.api import router as intel_router
 from app.lab.api import router as lab_router
 from app.jobs.api import router as jobs_router
@@ -17,10 +23,17 @@ from app.jobs.pipeline_api import router as pipeline_router
 from app.jobs.pipeline import make_executor
 from app.jobs.tools import default_tools
 from app.llm.client import LLMClient
+from app.mcp.http_api import router as mcp_router
+from app.mcp.server import McpServer
+from app.notify import WebhookNotifier
+from app.reports.mailer import SmtpMailer
+from app.reports.schedules_api import router as report_schedules_router, runs_router as report_runs_router
 from app.reports.api import router as reports_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
+from app.users_api import router as users_router
+from app.views_api import router as views_router
 
 
 _UNSET = object()
@@ -35,6 +48,12 @@ def create_app(
     remediation_vcs=_UNSET,
     intel_fetcher=None,
     password_cracker=None,
+    planner=None,
+    planner_executor=None,
+    api_fetcher=None,
+    oidc_transport=None,
+    notifier=None,
+    mailer=None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="soc-center", docs_url=None, redoc_url=None, openapi_url=None)
@@ -55,6 +74,20 @@ def create_app(
     app.state.verifier_executor = verifier_executor or make_executor(
         app.state.session_factory, tools=app.state.tools
     )
+    app.state.planner = planner if planner is not None else planner_from_client(llm)
+    app.state.planner_executor = planner_executor or make_planner_executor(
+        app.state.session_factory, tools=app.state.tools
+    )
+    app.state.api_fetcher = api_fetcher
+    app.state.oidc_transport = oidc_transport
+    app.state.mcp_http = McpServer(
+        app.state.session_factory, allow_actions=settings.mcp_allow_actions
+    )
+    app.state.mcp_sessions = {}
+    app.state.notifier = (
+        notifier if notifier is not None else WebhookNotifier(settings.webhook_url)
+    )
+    app.state.mailer = mailer if mailer is not None else SmtpMailer.from_env()
     if remediation_vcs is _UNSET:
         remediation_vcs = GiteaVCS.from_env()
     app.state.remediation_vcs = remediation_vcs
@@ -71,7 +104,7 @@ def create_app(
         session_cookie=settings.session_cookie,
         max_age=settings.session_max_age,
         same_site="lax",
-        https_only=False,
+        https_only=settings.session_https_only,
     )
     app.add_middleware(SecurityHeadersMiddleware)
 
@@ -89,7 +122,16 @@ def create_app(
     app.include_router(risk_router)
     app.include_router(detection_router)
     app.include_router(agents_router)
+    app.include_router(planner_router)
+    app.include_router(users_router)
+    app.include_router(views_router)
+    app.include_router(audit_router)
+    app.include_router(api_scan_router)
+    app.include_router(insights_router)
+    app.include_router(mcp_router)
     app.include_router(reports_router)
+    app.include_router(report_schedules_router)
+    app.include_router(report_runs_router)
     app.include_router(intel_router)
     app.include_router(lab_router)
     return app
