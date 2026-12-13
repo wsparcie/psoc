@@ -29,6 +29,7 @@ from app.notify import WebhookNotifier
 from app.reports.mailer import SmtpMailer
 from app.reports.schedules_api import router as report_schedules_router, runs_router as report_runs_router
 from app.reports.api import router as reports_router
+from app.syslog.api import router as syslog_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -37,6 +38,23 @@ from app.views_api import router as views_router
 
 
 _UNSET = object()
+
+
+def _start_syslog_receiver(app: FastAPI) -> None:
+    """Start the UDP syslog receiver daemon thread."""
+    from app.syslog.receiver import start_receiver, SyslogMessage
+    from app.syslog.api import _store_and_alert
+
+    def _handle(msg: SyslogMessage) -> None:
+        try:
+            session_factory = app.state.session_factory
+            with session_factory() as session:
+                _store_and_alert(session, msg)
+                session.commit()
+        except Exception:
+            pass
+
+    start_receiver(_handle)
 
 
 def create_app(
@@ -108,6 +126,8 @@ def create_app(
     )
     app.add_middleware(SecurityHeadersMiddleware)
 
+    _start_syslog_receiver(app)
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -130,6 +150,7 @@ def create_app(
     app.include_router(insights_router)
     app.include_router(mcp_router)
     app.include_router(reports_router)
+    app.include_router(syslog_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
