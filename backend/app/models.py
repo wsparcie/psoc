@@ -271,6 +271,7 @@ class Alert(Base):
     )
     event_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    suppressed: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
 
     asset: Mapped["Asset | None"] = relationship()
 
@@ -521,3 +522,27 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AlertException(Base):
+    """Alert suppression exception: matching alerts are suppressed (not deleted).
+
+    Matching criteria: rule_id, field, value (exact, wildcard, or CIDR).
+    suppressed_count tracks how many alerts have been hidden.
+    """
+
+    __tablename__ = "alert_exceptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Optional rule/source filter (None = match any rule)
+    rule_id: Mapped[str | None] = mapped_column(String(128), index=True)
+    # Alert field to match against (source_ip, host, title, source, …)
+    field: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Value to match: exact string, glob (* wildcard), or CIDR for IP fields
+    value: Mapped[str] = mapped_column(String(256), nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    suppressed_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[str | None] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

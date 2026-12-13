@@ -102,9 +102,11 @@ def correlate_alert(session: Session, alert: Alert) -> Asset | None:
 
 
 def ingest(session: Session, records: list[dict]) -> int:
+    from app.soc.exceptions import apply_exceptions
     count = 0
     for record in records:
         alert, _created = upsert_alert(session, **record)
+        apply_exceptions(session, alert, record)
         correlate_alert(session, alert)
         count += 1
     session.commit()
