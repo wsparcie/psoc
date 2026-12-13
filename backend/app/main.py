@@ -1,5 +1,9 @@
 """FastAPI application entry point."""
 
+import os
+import threading
+import time
+
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -37,6 +41,29 @@ from app.views_api import router as views_router
 
 
 _UNSET = object()
+
+
+def _start_report_scheduler(app: FastAPI) -> None:
+    """Launch a daemon thread that calls run_due() on a configurable interval."""
+    from app.reports.scheduler import run_due
+
+    mailer = getattr(app.state, "mailer", None)
+    if mailer is None or not mailer.configured:
+        return
+
+    interval = int(os.environ.get("REPORT_SCHEDULER_INTERVAL", "60"))
+    session_factory = app.state.session_factory
+
+    def _loop() -> None:
+        while True:
+            try:
+                run_due(session_factory, mailer)
+            except Exception:
+                pass
+            time.sleep(interval)
+
+    t = threading.Thread(target=_loop, daemon=True, name="report-scheduler")
+    t.start()
 
 
 def create_app(
@@ -107,6 +134,10 @@ def create_app(
         https_only=settings.session_https_only,
     )
     app.add_middleware(SecurityHeadersMiddleware)
+
+    # Start background report scheduler thread (runs run_due on a timer).
+    # Only activated when SMTP is configured to avoid log noise in dev.
+    _start_report_scheduler(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:
