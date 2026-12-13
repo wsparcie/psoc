@@ -521,3 +521,35 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UptimeMonitor(Base):
+    """A host/service uptime monitor."""
+
+    __tablename__ = "uptime_monitors"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(256))
+    host: Mapped[str] = mapped_column(String(256), index=True)
+    check_type: Mapped[str] = mapped_column(String(16), default="ping")
+    port: Mapped[int | None] = mapped_column(Integer)
+    path: Mapped[str | None] = mapped_column(String(512))
+    last_up: Mapped[bool | None] = mapped_column(Boolean)
+    last_latency_ms: Mapped[float | None] = mapped_column(Float)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UptimeResult(Base):
+    """A single uptime check result."""
+
+    __tablename__ = "uptime_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    monitor_id: Mapped[int] = mapped_column(Integer, index=True)
+    host: Mapped[str] = mapped_column(String(256))
+    check_type: Mapped[str] = mapped_column(String(16))
+    up: Mapped[bool] = mapped_column(Boolean)
+    latency_ms: Mapped[float | None] = mapped_column(Float)
+    status_code: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
