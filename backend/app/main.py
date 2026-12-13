@@ -58,6 +58,7 @@ from app.response.api import router as response_router
 from app.routeros.api import router as routeros_router
 from app.sigma.api import router as sigma_router
 from app.soar.api import router as soar_router
+from app.syslog.api import router as syslog_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import (
@@ -98,6 +99,21 @@ def _start_report_scheduler(app: FastAPI) -> None:
 
     t = threading.Thread(target=_loop, daemon=True, name="report-scheduler")
     t.start()
+def _start_syslog_receiver(app: FastAPI) -> None:
+    """Start the UDP syslog receiver daemon thread."""
+    from app.syslog.receiver import start_receiver, SyslogMessage
+    from app.syslog.api import _store_and_alert
+
+    def _handle(msg: SyslogMessage) -> None:
+        try:
+            session_factory = app.state.session_factory
+            with session_factory() as session:
+                _store_and_alert(session, msg)
+                session.commit()
+        except Exception:
+            pass
+
+    start_receiver(_handle)
 
 
 def create_app(
@@ -172,6 +188,7 @@ def create_app(
     # Start background report scheduler thread (runs run_due on a timer).
     # Only activated when SMTP is configured to avoid log noise in dev.
     _start_report_scheduler(app)
+    _start_syslog_receiver(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -226,6 +243,7 @@ def create_app(
     app.include_router(routeros_router)
     app.include_router(sigma_router)
     app.include_router(soar_router)
+    app.include_router(syslog_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)

@@ -954,3 +954,16 @@ class PlaybookRun(Base):
     triggered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     playbook: Mapped["Playbook"] = relationship(back_populates="runs")
+class SyslogEntry(Base):
+    """A received syslog message."""
+
+    __tablename__ = "syslog_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    facility: Mapped[str] = mapped_column(String(32))
+    severity: Mapped[str] = mapped_column(String(16), index=True)
+    severity_num: Mapped[int] = mapped_column(Integer)
+    hostname: Mapped[str] = mapped_column(String(256), index=True)
+    message: Mapped[str] = mapped_column(Text)
+    source_ip: Mapped[str] = mapped_column(String(45))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
