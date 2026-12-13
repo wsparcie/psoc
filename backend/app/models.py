@@ -521,3 +521,36 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TlsEndpoint(Base):
+    """A TLS endpoint to monitor for cert expiry."""
+
+    __tablename__ = "tls_endpoints"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    host: Mapped[str] = mapped_column(String(256), index=True)
+    port: Mapped[int] = mapped_column(Integer, default=443)
+    label: Mapped[str | None] = mapped_column(String(256))
+    last_days_remaining: Mapped[int | None] = mapped_column(Integer)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TlsCheckResult(Base):
+    """A single TLS certificate check result."""
+
+    __tablename__ = "tls_check_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    endpoint_id: Mapped[int] = mapped_column(Integer, index=True)
+    host: Mapped[str] = mapped_column(String(256))
+    port: Mapped[int] = mapped_column(Integer)
+    subject_cn: Mapped[str | None] = mapped_column(String(512))
+    issuer: Mapped[str | None] = mapped_column(String(512))
+    not_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    days_remaining: Mapped[int | None] = mapped_column(Integer)
+    expired: Mapped[bool] = mapped_column(Boolean, default=False)
+    san: Mapped[list] = mapped_column(JSON, default=list)
+    error: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
