@@ -44,6 +44,7 @@ from app.trivy.api import router as trivy_router
 from app.netmap.api import router as netmap_router
 from app.docker.api import router as docker_router
 from app.evidence.api import router as evidence_router
+from app.hibp.api import router as hibp_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -183,6 +184,7 @@ def create_app(
     app.include_router(netmap_router)
     app.include_router(docker_router)
     app.include_router(evidence_router)
+    app.include_router(hibp_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
