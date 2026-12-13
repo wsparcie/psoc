@@ -57,3 +57,18 @@ Each task: its own branch, tests, short README update. Done means the acceptance
   alternative, rather than guessing it.
 - `wpscan`, OWASP ZAP and `hashcat` are not installed by `scripts/install-tools.sh` (heavy Ruby/
   Java/apt installs); their workers are fixture-tested only until that's done.
+
+## Stage 10: response actuators
+- [ ] 42. Human-approved response actions: MikroTik /ip/firewall/address-list block, AD LDAP account-disable. Scope-checked, audit-logged, requires APPROVE role, reversible.
+
+## Stage 11: compliance reporting
+- [ ] 43. NIS2/DORA/GDPR Art. 33 incident report forms: structured fields, deadline tracking (NIS2 72 h early / 1 month final, GDPR 72 h), PDF export, status workflow (draft → submitted → closed).
+
+## Stage 12: log sources
+- [ ] 44. Extended log ingestion: syslog RFC 5424/3164 parser, Windows Event Log (XML/EVTX), palo-alto/fortigate CEF. Normalize to common schema; reuse existing alert pipeline.
+
+## Stage 13: Sigma rule import
+- [ ] 45. Sigma rule import: parse Sigma YAML, convert to native detection-rule format, store in DB, evaluate against incoming alerts. Backend only; UI lists rules with enabled/disabled toggle.
+
+## Stage 14: certificate transparency monitoring
+- [ ] 46. Certificate Transparency + lookalike domain monitoring: poll crt.sh for new certs matching owned domains (wildcard + fuzzy), score by edit-distance / homoglyph, raise alerts for suspicious new certs.

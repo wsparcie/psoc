@@ -521,3 +521,37 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResponseAction(Base):
+    """A human-approved response action (block IP, disable AD account, …).
+
+    Lifecycle: pending → approved → executed (or failed) → reverted.
+    Only admin-role users may approve and execute.
+    """
+
+    __tablename__ = "response_actions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # e.g. routeros_block, routeros_unblock, ad_disable, ad_enable
+    kind: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # JSON params: {"ip": "1.2.3.4", "list_name": "soc-block"} or {"username": "jdoe"}
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    # pending / approved / executed / failed / reverted
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
+    # free-text reason for creating the action
+    reason: Mapped[str | None] = mapped_column(Text)
+    # username who created / approved / executed
+    created_by: Mapped[str | None] = mapped_column(String(128))
+    approved_by: Mapped[str | None] = mapped_column(String(128))
+    executed_by: Mapped[str | None] = mapped_column(String(128))
+    # result dict returned by execute_action()
+    result: Mapped[dict | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(Text)
+    # optional link back to the alert that triggered this
+    alert_id: Mapped[int | None] = mapped_column(
+        ForeignKey("alerts.id", ondelete="SET NULL"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reverted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
