@@ -4,21 +4,6 @@
  * the chain reached that tactic.
  */
 
-const _TACTICS = [
-  "recon",
-  "init-access",
-  "execution",
-  "persistence",
-  "priv-esc",
-  "def-evasion",
-  "cred-access",
-  "discovery",
-  "lateral",
-  "collection",
-  "c2",
-  "exfil",
-  "impact",
-];
 
 const TACTIC_SHORT: Record<string, string> = {
   "reconnaissance":        "RECON",
