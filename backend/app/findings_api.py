@@ -279,3 +279,41 @@ def change_status(
     session.commit()
     session.refresh(finding)
     return _finding_dict(finding, include_history=True)
+
+
+@router.get("/sla/breached")
+def sla_breached(session: Session = Depends(get_session)) -> list[dict]:
+    """Return all open findings that have exceeded their SLA deadline."""
+    from app.soc.sla import get_breached_findings, sla_status
+    pairs = get_breached_findings(session)
+    return [
+        {
+            **_finding_dict(f),
+            "sla": {
+                "sla_days": s.sla_days,
+                "age_days": s.age_days,
+                "days_overdue": -s.days_remaining,
+                "due_at": s.due_at.isoformat(),
+            },
+        }
+        for f, s in pairs
+    ]
+
+
+@router.get("/{finding_id}/sla")
+def get_finding_sla(finding_id: int, session: Session = Depends(get_session)) -> dict:
+    """Return SLA status for a specific finding."""
+    from app.soc.sla import sla_status
+    finding = session.get(Finding, finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="finding not found")
+    s = sla_status(finding)
+    return {
+        "finding_id": s.finding_id,
+        "severity": s.severity,
+        "sla_days": s.sla_days,
+        "age_days": s.age_days,
+        "days_remaining": s.days_remaining,
+        "breached": s.breached,
+        "due_at": s.due_at.isoformat(),
+    }
