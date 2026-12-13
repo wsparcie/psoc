@@ -212,6 +212,136 @@ def get_risk(session: Session = Depends(get_session)) -> list[dict]:
     return risk_scores(session)
 
 
+# ---------------------------------------------------------------------------
+# Kill-chain reconstruction
+# ---------------------------------------------------------------------------
+
+killchain_router = APIRouter(prefix="/killchain", tags=["soc"])
+
+
+@killchain_router.get("")
+def get_killchains(
+    window_hours: int = Query(24, ge=1, le=168),
+    min_events: int = Query(2, ge=1, le=50),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    from app.soc.killchain import build_chains
+    return build_chains(session, window_hours=window_hours, min_events=min_events)
+
+
+# ---------------------------------------------------------------------------
+# Lateral movement detection
+# ---------------------------------------------------------------------------
+
+lateral_router = APIRouter(prefix="/lateral", tags=["soc"])
+
+
+@lateral_router.get("")
+def get_lateral(
+    window_minutes: int = Query(30, ge=1, le=1440),
+    min_hosts: int = Query(3, ge=2, le=100),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    from app.soc.lateral import detect_lateral
+    return detect_lateral(session, window_minutes=window_minutes, min_hosts=min_hosts)
+
+
+# ---------------------------------------------------------------------------
+# Threat hunting (requires Loki)
+# ---------------------------------------------------------------------------
+
+hunt_router = APIRouter(prefix="/hunt", tags=["soc"])
+
+
+@hunt_router.get("")
+def run_hunts() -> dict:
+    from app.soc.hunt import run_all_hunts
+    from app.soc.loki import LokiClient
+    loki = LokiClient.from_env()
+    if loki is None:
+        raise HTTPException(status_code=503, detail="LOKI_URL not configured")
+    return run_all_hunts(loki)
+
+
+# ---------------------------------------------------------------------------
+# Canary tokens
+# ---------------------------------------------------------------------------
+
+canary_router = APIRouter(prefix="/canary", tags=["soc"])
+
+
+class CanaryIn(BaseModel):
+    name: str
+    kind: str  # dns | url | file | port
+    description: str = ""
+    owner: str = ""
+
+
+@canary_router.post("")
+def create_canary(
+    payload: CanaryIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    from app.soc.canary import register_token
+    token = register_token(
+        name=payload.name,
+        kind=payload.kind,
+        description=payload.description,
+        owner=payload.owner,
+    )
+    write_audit(session, "canary.create", actor(request),
+                detail={"name": payload.name, "kind": payload.kind}, ip=client_ip(request))
+    session.commit()
+    return token
+
+
+@canary_router.get("")
+def list_canaries() -> list[dict]:
+    from app.soc.canary import list_tokens
+    return list_tokens()
+
+
+@canary_router.post("/{token_id}/trigger")
+def trigger_canary(
+    token_id: str,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    from app.soc.canary import trigger_token
+    alert = trigger_token(
+        token_id, session,
+        src_ip=client_ip(request),
+        metadata={"user_agent": request.headers.get("user-agent", "")},
+    )
+    if alert is None:
+        raise HTTPException(status_code=404, detail="token not found")
+    session.commit()
+    return {"triggered": True, "alert_id": alert.id}
+
+
+# ---------------------------------------------------------------------------
+# Threat intelligence IOC check
+# ---------------------------------------------------------------------------
+
+ioc_router = APIRouter(prefix="/ioc", tags=["soc"])
+
+
+class IOCCheckIn(BaseModel):
+    values: list[str]
+
+
+@ioc_router.post("/check")
+def check_iocs(payload: IOCCheckIn) -> dict:
+    from app.intel.feeds import check
+    results = {}
+    for value in payload.values[:100]:  # cap to 100 per call
+        matches = check(value)
+        if matches:
+            results[value] = [{"feed": m.feed, "kind": m.kind} for m in matches]
+    return {"matches": results, "checked": len(payload.values)}
+
+
 detection_router = APIRouter(prefix="/detections", tags=["soc"])
 
 

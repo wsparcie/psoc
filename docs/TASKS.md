@@ -53,6 +53,12 @@ Each task: its own branch, tests, short README update. Done means the acceptance
 - [x] 34. Loki flow correlation (`app/soc/loki.py`): query Zeek `conn` and `dns` logs for ±120 s around `event_time` for the alert `src_ip`; attach as `zeek_flows`/`zeek_dns` in `enrichment` JSON.
 - [x] 35. VPN/tunnel IP detection (`app/soc/enrichment.py`): if `src_ip` is not in any DHCP-served subnet, use Loki colocated-device search to find the device's real WiFi IP; set `device_ip`, `classification=vpn_tunnel_ip`; follow up with RouterOS lookup on the WiFi IP.
 - [x] 36. LLM alert investigation agent (`app/agents/investigation.py`): takes normalized alert + enrichment; calls the LLM with a structured prompt; produces investigation report (device, traffic_classification, evidence, recommended_action); `POST /alerts/{id}/investigate` endpoint.
+## Stage 9: next-gen threat analysis
+- [x] 37. Kill-chain reconstruction (`app/soc/killchain.py`): groups alerts by source IP into MITRE ATT&CK tactic progressions; scores by severity × tactic depth; `GET /killchain` endpoint. Graph enriched with technique and device nodes.
+- [x] 38. Lateral movement detector (`app/soc/lateral.py`): detects single source reaching ≥N internal hosts within a time window; maps to T1021/T1210; `GET /lateral` endpoint.
+- [x] 39. Threat hunt queries (`app/soc/hunt.py`): beaconing (CV-based jitter), DNS tunneling (entropy + label length), port scan via Loki Zeek streams; `GET /hunt` endpoint.
+- [x] 40. Canary / honeypot tokens (`app/soc/canary.py`): register DNS/URL/file/port deception assets; trigger webhook creates HIGH alert with T1083 MITRE tag; `POST /canary`, `GET /canary`, `POST /canary/{id}/trigger`.
+- [x] 41. Threat intelligence IOC feed checker (`app/intel/feeds.py`): Feodo Tracker C2 blocklist (cached, TTL-controlled) + local IOC file; checks IPs/domains from alert fields; `POST /ioc/check`. No data sent to external services — only feed pulled.
 
 ## Operational notes
 - `naabu` defaults to a SYN scan, which needs `CAP_NET_RAW` (or root). Run the job worker container
