@@ -28,6 +28,7 @@ from app.mcp.server import McpServer
 from app.notify import WebhookNotifier
 from app.reports.mailer import SmtpMailer
 from app.reports.schedules_api import router as report_schedules_router, runs_router as report_runs_router
+from app.compliance.api import router as compliance_router
 from app.reports.api import router as reports_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
@@ -130,6 +131,7 @@ def create_app(
     app.include_router(insights_router)
     app.include_router(mcp_router)
     app.include_router(reports_router)
+    app.include_router(compliance_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
