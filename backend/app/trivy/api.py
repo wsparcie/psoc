@@ -115,7 +115,7 @@ def get_vulns(scan_id: int, session: Session = Depends(get_session)) -> list[dic
             for r in rows]
 
 
-@router.delete("/scans/{scan_id}", status_code=204)
+@router.delete("/scans/{scan_id}", status_code=204, response_model=None)
 def delete_scan(scan_id: int, request: Request, session: Session = Depends(get_session)) -> None:
     scan = session.get(ContainerScan, scan_id)
     if not scan:

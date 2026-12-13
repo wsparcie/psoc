@@ -170,7 +170,7 @@ def patch_supplier(
     return _supplier_dict(s)
 
 
-@router.delete("/{supplier_id}", status_code=204)
+@router.delete("/{supplier_id}", status_code=204, response_model=None)
 def delete_supplier(
     supplier_id: int,
     request: Request,

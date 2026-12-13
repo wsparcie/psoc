@@ -81,7 +81,7 @@ def create_channel(
     return _ch_dict(ch)
 
 
-@router.delete("/channels/{ch_id}", status_code=204)
+@router.delete("/channels/{ch_id}", status_code=204, response_model=None)
 def delete_channel(
     ch_id: int,
     request: Request,

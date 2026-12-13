@@ -52,7 +52,7 @@ def add_term(
     return {"id": t.id, "term": t.term}
 
 
-@router.delete("/terms/{term_id}", status_code=204)
+@router.delete("/terms/{term_id}", status_code=204, response_model=None)
 def delete_term(term_id: int, request: Request, session: Session = Depends(get_session)) -> None:
     t = session.get(PasteTerm, term_id)
     if not t:

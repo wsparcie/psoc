@@ -91,7 +91,7 @@ def update_window(
     return _row(w)
 
 
-@router.delete("/{win_id}", status_code=204)
+@router.delete("/{win_id}", status_code=204, response_model=None)
 def delete_window(win_id: int, request: Request, session: Session = Depends(get_session)) -> None:
     w = session.get(ChangeWindow, win_id)
     if not w:

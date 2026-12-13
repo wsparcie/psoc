@@ -88,7 +88,7 @@ def add_endpoint(
     return {"id": ep.id, "host": ep.host, "port": ep.port}
 
 
-@router.delete("/endpoints/{ep_id}", status_code=204)
+@router.delete("/endpoints/{ep_id}", status_code=204, response_model=None)
 def delete_endpoint(ep_id: int, request: Request, session: Session = Depends(get_session)) -> None:
     ep = session.get(TlsEndpoint, ep_id)
     if not ep:

@@ -81,7 +81,7 @@ def add_job(payload: JobPayload, request: Request,
     return {"id": j.id, "name": j.name}
 
 
-@router.delete("/jobs/{job_id}", status_code=204)
+@router.delete("/jobs/{job_id}", status_code=204, response_model=None)
 def delete_job(job_id: int, request: Request,
                session: Session = Depends(get_session)) -> None:
     j = session.get(BackupJob, job_id)

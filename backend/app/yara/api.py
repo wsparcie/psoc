@@ -111,7 +111,7 @@ def patch_rule(
     return _rule_dict(r)
 
 
-@router.delete("/rules/{rule_id}", status_code=204)
+@router.delete("/rules/{rule_id}", status_code=204, response_model=None)
 def delete_rule(
     rule_id: int,
     request: Request,

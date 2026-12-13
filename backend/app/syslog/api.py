@@ -53,7 +53,7 @@ class HttpSyslogPayload(BaseModel):
     source_ip: str = ""
 
 
-@router.post("/ingest", status_code=204)
+@router.post("/ingest", status_code=204, response_model=None)
 def ingest_http(payload: HttpSyslogPayload,
                 session: Session = Depends(get_session)) -> None:
     msg = parse_syslog(payload.raw.encode("utf-8", errors="replace"),

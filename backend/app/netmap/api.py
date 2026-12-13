@@ -72,7 +72,7 @@ def update_device(dev_id: int, payload: DevicePayload, request: Request,
     return {"id": d.id, "mac": d.mac, "label": d.label}
 
 
-@router.delete("/devices/{dev_id}", status_code=204)
+@router.delete("/devices/{dev_id}", status_code=204, response_model=None)
 def delete_device(dev_id: int, request: Request,
                   session: Session = Depends(get_session)) -> None:
     d = session.get(KnownDevice, dev_id)

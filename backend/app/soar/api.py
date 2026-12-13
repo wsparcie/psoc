@@ -137,7 +137,7 @@ def patch_playbook(
     return _pb_dict(p)
 
 
-@router.delete("/playbooks/{pb_id}", status_code=204)
+@router.delete("/playbooks/{pb_id}", status_code=204, response_model=None)
 def delete_playbook(
     pb_id: int,
     request: Request,

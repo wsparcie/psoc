@@ -55,7 +55,7 @@ def add_record(
     return {"id": r.id, "domain": r.domain}
 
 
-@router.delete("/records/{rec_id}", status_code=204)
+@router.delete("/records/{rec_id}", status_code=204, response_model=None)
 def delete_record(rec_id: int, request: Request, session: Session = Depends(get_session)) -> None:
     r = session.get(DNSRecord, rec_id)
     if not r:

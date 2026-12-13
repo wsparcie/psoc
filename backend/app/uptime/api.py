@@ -81,7 +81,7 @@ def add_monitor(payload: MonitorPayload, request: Request,
     return {"id": m.id, "name": m.name, "host": m.host}
 
 
-@router.delete("/monitors/{mon_id}", status_code=204)
+@router.delete("/monitors/{mon_id}", status_code=204, response_model=None)
 def delete_monitor(mon_id: int, request: Request,
                    session: Session = Depends(get_session)) -> None:
     m = session.get(UptimeMonitor, mon_id)
