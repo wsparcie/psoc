@@ -517,6 +517,42 @@ class ReportSchedule(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+COMPLIANCE_REGULATIONS = ("nis2", "ksc", "gdpr", "dora")
+COMPLIANCE_STATUSES = ("draft", "submitted", "closed")
+
+
+class ComplianceReport(Base):
+    """A structured incident notification report (NIS2/KSC/GDPR/DORA).
+
+    Lifecycle: draft → submitted → closed.
+    Deadlines are computed from incident_at on creation and cached in deadlines JSON.
+    """
+
+    __tablename__ = "compliance_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regulation: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="draft", index=True)
+    severity: Mapped[str | None] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    affected_systems: Mapped[str | None] = mapped_column(Text)
+    root_cause: Mapped[str | None] = mapped_column(Text)
+    impact: Mapped[str | None] = mapped_column(Text)
+    containment_actions: Mapped[str | None] = mapped_column(Text)
+    lessons_learned: Mapped[str | None] = mapped_column(Text)
+    incident_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(String(128))
+    submitted_by: Mapped[str | None] = mapped_column(String(128))
+    deadlines: Mapped[dict | None] = mapped_column(JSON)
+    alert_id: Mapped[int | None] = mapped_column(
+        ForeignKey("alerts.id", ondelete="SET NULL"), index=True
+    )
+
+
 class ReportRun(Base):
     """One delivery attempt of a scheduled report."""
 
