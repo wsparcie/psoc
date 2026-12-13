@@ -17,6 +17,9 @@ from app.soc.detections import ApprovalRequired, UnsafeTest, run_detection
 from app.soc.risk import risk_scores
 from app.soc.suricata import parse_suricata
 from app.soc.wazuh import parse_wazuh
+from app.soc.syslog_parser import parse_syslog
+from app.soc.winevt_parser import parse_winlog_xml
+from app.soc.cef_parser import parse_cef
 
 router = APIRouter(prefix="/alerts", tags=["soc"])
 
@@ -83,6 +86,63 @@ def ingest_suricata(
         detail={"count": count},
         ip=client_ip(request),
     )
+    session.commit()
+    return {"ingested": count}
+
+
+class SyslogIngestIn(BaseModel):
+    lines: list[str]
+
+
+class WinlogIngestIn(BaseModel):
+    records: list[str]  # each item is a raw XML string
+
+
+class CefIngestIn(BaseModel):
+    lines: list[str]
+
+
+@router.post("/ingest/syslog")
+def ingest_syslog(
+    payload: SyslogIngestIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    records = [parse_syslog(line) for line in payload.lines]
+    records = [r for r in records if r is not None]
+    count = ingest(session, records)
+    write_audit(session, "alerts.ingest.syslog", actor(request),
+                detail={"count": count}, ip=client_ip(request))
+    session.commit()
+    return {"ingested": count}
+
+
+@router.post("/ingest/winlog")
+def ingest_winlog(
+    payload: WinlogIngestIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    records = [parse_winlog_xml(xml) for xml in payload.records]
+    records = [r for r in records if r is not None]
+    count = ingest(session, records)
+    write_audit(session, "alerts.ingest.winlog", actor(request),
+                detail={"count": count}, ip=client_ip(request))
+    session.commit()
+    return {"ingested": count}
+
+
+@router.post("/ingest/cef")
+def ingest_cef(
+    payload: CefIngestIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    records = [parse_cef(line) for line in payload.lines]
+    records = [r for r in records if r is not None]
+    count = ingest(session, records)
+    write_audit(session, "alerts.ingest.cef", actor(request),
+                detail={"count": count}, ip=client_ip(request))
     session.commit()
     return {"ingested": count}
 
