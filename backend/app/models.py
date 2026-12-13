@@ -271,6 +271,15 @@ class Alert(Base):
     )
     event_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    vlan_id: Mapped[int | None] = mapped_column(Integer)
+    mac_address: Mapped[str | None] = mapped_column(String(32))
+    mac_vendor: Mapped[str | None] = mapped_column(String(128))
+    device_hostname: Mapped[str | None] = mapped_column(String(255))
+    device_ip: Mapped[str | None] = mapped_column(String(64))
+    subnet_known: Mapped[bool | None] = mapped_column(Boolean)
+    classification: Mapped[str | None] = mapped_column(String(64))
+    enrichment: Mapped[dict | None] = mapped_column(JSON)
+    investigation: Mapped[dict | None] = mapped_column(JSON)
 
     asset: Mapped["Asset | None"] = relationship()
 

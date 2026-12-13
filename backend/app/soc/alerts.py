@@ -101,11 +101,23 @@ def correlate_alert(session: Session, alert: Alert) -> Asset | None:
     return None
 
 
-def ingest(session: Session, records: list[dict]) -> int:
+def ingest(
+    session: Session,
+    records: list[dict],
+    *,
+    enrich: bool = True,
+) -> int:
+    from app.soc.enrichment import enrich_alert_from_env
+
     count = 0
     for record in records:
+        vlan_id = record.pop("vlan_id", None)
         alert, _created = upsert_alert(session, **record)
+        if vlan_id is not None:
+            alert.vlan_id = vlan_id
         correlate_alert(session, alert)
+        if enrich and _created:
+            enrich_alert_from_env(session, alert)
         count += 1
     session.commit()
     return count

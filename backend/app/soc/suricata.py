@@ -41,6 +41,9 @@ def parse_suricata(record: dict) -> dict | None:
     if isinstance(mitre, str):
         mitre = [mitre]
 
+    vlan = record.get("vlan")
+    vlan_id = int(vlan[0]) if isinstance(vlan, list) and vlan else None
+
     return {
         "source": "suricata",
         "external_id": external_id,
@@ -55,4 +58,5 @@ def parse_suricata(record: dict) -> dict | None:
         "dest_ip": record.get("dest_ip"),
         "mitre": [str(item) for item in mitre],
         "event_time": parse_time(timestamp),
+        "vlan_id": vlan_id,
     }

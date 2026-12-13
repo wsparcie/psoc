@@ -41,6 +41,15 @@ def _alert_dict(alert: Alert) -> dict:
         "asset_id": alert.asset_id,
         "event_time": alert.event_time.isoformat() if alert.event_time else None,
         "ingested_at": alert.ingested_at.isoformat() if alert.ingested_at else None,
+        "vlan_id": alert.vlan_id,
+        "mac_address": alert.mac_address,
+        "mac_vendor": alert.mac_vendor,
+        "device_hostname": alert.device_hostname,
+        "device_ip": alert.device_ip,
+        "subnet_known": alert.subnet_known,
+        "classification": alert.classification,
+        "enrichment": alert.enrichment,
+        "investigation": alert.investigation,
     }
 
 
@@ -104,6 +113,35 @@ def list_alerts(
         statement = statement.where(Alert.host == host)
     statement = statement.order_by(Alert.id.desc()).limit(limit)
     return [_alert_dict(alert) for alert in session.execute(statement).scalars().all()]
+
+
+@router.post("/{alert_id}/investigate")
+def investigate(
+    alert_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    from app.agents.investigation import investigate_alert
+    from app.llm.client import LLMClient
+
+    alert = session.get(Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="alert not found")
+    client = LLMClient.from_env()
+    try:
+        result = investigate_alert(session, alert, client)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    session.commit()
+    write_audit(
+        session,
+        "alerts.investigate",
+        actor(request),
+        detail={"alert_id": alert_id},
+        ip=client_ip(request),
+    )
+    session.commit()
+    return {"alert_id": alert_id, "investigation": result}
 
 
 risk_router = APIRouter(prefix="/risk", tags=["soc"])
