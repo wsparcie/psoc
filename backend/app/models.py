@@ -982,3 +982,18 @@ class UEBAProfile(Base):
     subject_key: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     profile: Mapped[dict] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+class UpsSnapshot(Base):
+    """A point-in-time UPS status snapshot from NUT."""
+
+    __tablename__ = "ups_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(64))
+    battery_charge: Mapped[float | None] = mapped_column(Float)
+    battery_runtime: Mapped[int | None] = mapped_column(Integer)
+    load: Mapped[float | None] = mapped_column(Float)
+    input_voltage: Mapped[float | None] = mapped_column(Float)
+    on_battery: Mapped[bool] = mapped_column(Boolean, default=False)
+    low_battery: Mapped[bool] = mapped_column(Boolean, default=False)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
