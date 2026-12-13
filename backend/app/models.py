@@ -521,3 +521,35 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ContainerScan(Base):
+    """A Trivy container scan job."""
+
+    __tablename__ = "container_scans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    image: Mapped[str] = mapped_column(String(512), index=True)
+    status: Mapped[str] = mapped_column(String(32), default="running")
+    vuln_count: Mapped[int | None] = mapped_column(Integer)
+    critical_count: Mapped[int | None] = mapped_column(Integer)
+    high_count: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ContainerVuln(Base):
+    """A single vulnerability from a Trivy container scan."""
+
+    __tablename__ = "container_vulns"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scan_id: Mapped[int] = mapped_column(Integer, index=True)
+    vuln_id: Mapped[str] = mapped_column(String(64))
+    pkg_name: Mapped[str] = mapped_column(String(256))
+    installed_version: Mapped[str] = mapped_column(String(128))
+    fixed_version: Mapped[str | None] = mapped_column(String(128))
+    severity: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str | None] = mapped_column(Text)
+    cvss_score: Mapped[float | None] = mapped_column(Float)
