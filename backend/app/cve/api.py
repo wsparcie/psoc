@@ -65,3 +65,27 @@ def get_cve(cve_id: str, session: Session = Depends(get_session)) -> dict:
             status_code=http_status.HTTP_404_NOT_FOUND, detail="not found"
         )
     return _cve_dict(row)
+
+
+@router.get("/patch-queue")
+def patch_queue(
+    limit: int = 100,
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    """Return CVEs ranked by patching priority (CVSS + KEV + EPSS + asset criticality)."""
+    from app.cve.patch_queue import build_patch_queue
+    entries = build_patch_queue(session, limit=limit)
+    return [
+        {
+            "cve_id": e.cve_id,
+            "asset_id": e.asset_id,
+            "asset_name": e.asset_name,
+            "cvss_score": e.cvss_score,
+            "is_kev": e.is_kev,
+            "kev_due_date": e.kev_due_date,
+            "epss_score": e.epss_score,
+            "asset_criticality": e.asset_criticality,
+            "priority_score": e.priority_score,
+        }
+        for e in entries
+    ]
