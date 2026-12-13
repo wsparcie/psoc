@@ -102,10 +102,12 @@ def correlate_alert(session: Session, alert: Alert) -> Asset | None:
 
 
 def ingest(session: Session, records: list[dict]) -> int:
+    from app.soar.engine import evaluate_playbooks
     count = 0
     for record in records:
         alert, _created = upsert_alert(session, **record)
         correlate_alert(session, alert)
+        evaluate_playbooks(session, alert)
         count += 1
     session.commit()
     return count
