@@ -112,7 +112,9 @@ def ingest(
 def ingest(session: Session, records: list[dict]) -> int:
     from app.soc.exceptions import apply_exceptions
     from app.soar.engine import evaluate_playbooks
+    from app.ueba.engine import evaluate_and_ingest
     count = 0
+    ueba_records: list[dict] = []
     for record in records:
         vlan_id = record.pop("vlan_id", None)
         alert, _created = upsert_alert(session, **record)
@@ -124,5 +126,9 @@ def ingest(session: Session, records: list[dict]) -> int:
             enrich_alert_from_env(session, alert)
         evaluate_playbooks(session, alert)
         count += 1
+        if record.get("source") != "ueba":
+            ueba_records.append(record)
+    if ueba_records:
+        evaluate_and_ingest(session, ueba_records)
     session.commit()
     return count
