@@ -270,3 +270,14 @@ def run_detection_endpoint(
         "alert_id": run.alert_id,
         "ran_at": run.ran_at.isoformat() if run.ran_at else None,
     }
+
+
+@detection_router.get("/regression")
+def get_regression_report(
+    window_days: int = 30,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Return a regression report covering detections in the last window_days."""
+    from app.soc.regression import build_regression_report, report_to_dict
+    report = build_regression_report(session, window_days=window_days)
+    return report_to_dict(report)
