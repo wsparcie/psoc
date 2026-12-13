@@ -698,3 +698,27 @@ class ContainerVuln(Base):
     severity: Mapped[str] = mapped_column(String(32))
     title: Mapped[str | None] = mapped_column(Text)
     cvss_score: Mapped[float | None] = mapped_column(Float)
+class KnownDevice(Base):
+    """A network device known by MAC address."""
+
+    __tablename__ = "known_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    mac: Mapped[str] = mapped_column(String(17), unique=True, index=True)
+    last_ip: Mapped[str | None] = mapped_column(String(45))
+    label: Mapped[str] = mapped_column(String(256), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    first_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeviceEvent(Base):
+    """A device sighting event (MAC seen at IP)."""
+
+    __tablename__ = "device_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    mac: Mapped[str] = mapped_column(String(17), index=True)
+    ip: Mapped[str] = mapped_column(String(45))
+    iface: Mapped[str] = mapped_column(String(32))
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
