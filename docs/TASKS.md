@@ -48,6 +48,13 @@ Each task: its own branch, tests, short README update. Done means the acceptance
 - [x] 31. Wi-Fi: import results from an external sensor for owned networks.
 - [x] 32. Binary analysis: Ghidra headless, capa, YARA in a container without network.
 
+## Stage 9: next-gen threat analysis
+- [x] 37. Kill-chain reconstruction (`app/soc/killchain.py`): groups alerts by source IP into MITRE ATT&CK tactic progressions; scores by severity × tactic depth; `GET /killchain` endpoint. Graph enriched with technique and device nodes.
+- [x] 38. Lateral movement detector (`app/soc/lateral.py`): detects single source reaching ≥N internal hosts within a time window; maps to T1021/T1210; `GET /lateral` endpoint.
+- [x] 39. Threat hunt queries (`app/soc/hunt.py`): beaconing (CV-based jitter), DNS tunneling (entropy + label length), port scan via Loki Zeek streams; `GET /hunt` endpoint.
+- [x] 40. Canary / honeypot tokens (`app/soc/canary.py`): register DNS/URL/file/port deception assets; trigger webhook creates HIGH alert with T1083 MITRE tag; `POST /canary`, `GET /canary`, `POST /canary/{id}/trigger`.
+- [x] 41. Threat intelligence IOC feed checker (`app/intel/feeds.py`): Feodo Tracker C2 blocklist (cached, TTL-controlled) + local IOC file; checks IPs/domains from alert fields; `POST /ioc/check`. No data sent to external services — only feed pulled.
+
 ## Operational notes
 - `naabu` defaults to a SYN scan, which needs `CAP_NET_RAW` (or root). Run the job worker container
   with that capability, or every naabu job will fail; do not widen worker privileges beyond

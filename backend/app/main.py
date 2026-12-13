@@ -31,7 +31,16 @@ from app.reports.schedules_api import router as report_schedules_router, runs_ro
 from app.reports.api import router as reports_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
-from app.soc.api import detection_router, risk_router, router as alerts_router
+from app.soc.api import (
+    canary_router,
+    detection_router,
+    hunt_router,
+    ioc_router,
+    killchain_router,
+    lateral_router,
+    risk_router,
+    router as alerts_router,
+)
 from app.users_api import router as users_router
 from app.views_api import router as views_router
 
@@ -121,6 +130,11 @@ def create_app(
     app.include_router(alerts_router)
     app.include_router(risk_router)
     app.include_router(detection_router)
+    app.include_router(killchain_router)
+    app.include_router(lateral_router)
+    app.include_router(hunt_router)
+    app.include_router(canary_router)
+    app.include_router(ioc_router)
     app.include_router(agents_router)
     app.include_router(planner_router)
     app.include_router(users_router)

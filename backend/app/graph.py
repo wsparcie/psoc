@@ -80,6 +80,8 @@ def build_graph(session: Session) -> dict:
                 "severity": alert.severity.value,
                 "source": alert.source,
                 "mitre": alert.mitre or [],
+                "classification": getattr(alert, "classification", None),
+                "device_hostname": getattr(alert, "device_hostname", None),
             },
         )
         if alert.asset_id in asset_nodes:
@@ -88,6 +90,20 @@ def build_graph(session: Session) -> dict:
             host_id = f"host:{alert.host}"
             add_node(host_id, "host", alert.host, {"source": "alert"})
             add_edge(node_id, host_id, "targets")
+
+        # MITRE ATT&CK technique nodes
+        for technique in alert.mitre or []:
+            tech_id = f"technique:{technique}"
+            add_node(tech_id, "technique", str(technique), {"technique": str(technique)})
+            add_edge(node_id, tech_id, "uses")
+
+        # Device identity edges (from enrichment)
+        device_ip = getattr(alert, "device_ip", None)
+        if device_ip:
+            dev_id = f"device:{device_ip}"
+            hostname = getattr(alert, "device_hostname", None) or device_ip
+            add_node(dev_id, "device", hostname, {"ip": device_ip})
+            add_edge(node_id, dev_id, "attributed_to")
 
     node_list = sorted(nodes.values(), key=lambda item: (item["type"], item["label"]))
     counts = Counter(node["type"] for node in node_list)
