@@ -4,7 +4,7 @@
  * the chain reached that tactic.
  */
 
-const TACTICS = [
+const _TACTICS = [
   "recon",
   "init-access",
   "execution",

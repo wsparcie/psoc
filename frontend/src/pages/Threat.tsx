@@ -32,7 +32,7 @@ export default function Threat() {
 
 function KillChains() {
   const [windowHours, setWindowHours] = useState(24);
-  const { data, error, loading, reload } = useFetch(
+  const { data, error, loading } = useFetch(
     () => api.killchains({ window_hours: windowHours }),
     [windowHours],
   );
@@ -81,7 +81,7 @@ function KillChains() {
             {expanded === i && chain.targets.length > 0 && (
               <div style={{ marginTop: ".6rem" }} className="row">
                 <span className="muted small">Targets:</span>
-                {chain.targets.map(t => (
+                {chain.targets.map((t: string) => (
                   <span key={t} className="badge">{t}</span>
                 ))}
               </div>
