@@ -11,3 +11,4 @@ PyYAML==6.0.2
 reportlab==4.2.5
 cryptography==46.0.7
 prometheus-client==0.21.1
+pyotp==2.9.0

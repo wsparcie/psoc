@@ -59,6 +59,7 @@ from app.routeros.api import router as routeros_router
 from app.sigma.api import router as sigma_router
 from app.soar.api import router as soar_router
 from app.syslog.api import router as syslog_router
+from app.totp.api import router as totp_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import (
@@ -244,6 +245,7 @@ def create_app(
     app.include_router(sigma_router)
     app.include_router(soar_router)
     app.include_router(syslog_router)
+    app.include_router(totp_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
