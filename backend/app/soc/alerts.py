@@ -109,12 +109,15 @@ def ingest(
 ) -> int:
     from app.soc.enrichment import enrich_alert_from_env
 
+def ingest(session: Session, records: list[dict]) -> int:
+    from app.soc.exceptions import apply_exceptions
     count = 0
     for record in records:
         vlan_id = record.pop("vlan_id", None)
         alert, _created = upsert_alert(session, **record)
         if vlan_id is not None:
             alert.vlan_id = vlan_id
+        apply_exceptions(session, alert, record)
         correlate_alert(session, alert)
         if enrich and _created:
             enrich_alert_from_env(session, alert)
