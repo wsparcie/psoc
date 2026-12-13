@@ -142,7 +142,8 @@ function Lateral() {
 }
 
 function Hunt() {
-  const { data, error, loading, reload } = useFetch(() => api.hunt(), []);
+  const { data: huntData, error, loading, reload } = useFetch(() => api.hunt(), []);
+  const data = huntData as any ?? {};
 
   if (loading) return <Spinner label="Running threat hunt queries…" />;
   if (error) return <Notice tone="error">{error}</Notice>;
