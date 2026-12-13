@@ -474,6 +474,8 @@ class User(Base):
     display_name: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    totp_secret: Mapped[str | None] = mapped_column(String(64))  # base32 TOTP secret; None = 2FA disabled
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class SavedView(Base):
