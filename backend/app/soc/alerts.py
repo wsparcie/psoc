@@ -102,10 +102,16 @@ def correlate_alert(session: Session, alert: Alert) -> Asset | None:
 
 
 def ingest(session: Session, records: list[dict]) -> int:
+    from app.ueba.engine import evaluate_and_ingest
     count = 0
+    ueba_records: list[dict] = []
     for record in records:
         alert, _created = upsert_alert(session, **record)
         correlate_alert(session, alert)
         count += 1
+        if record.get("source") != "ueba":
+            ueba_records.append(record)
+    if ueba_records:
+        evaluate_and_ingest(session, ueba_records)
     session.commit()
     return count

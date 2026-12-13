@@ -521,3 +521,18 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UEBAProfile(Base):
+    """Behavioral baseline profile for a subject (host/account).
+
+    subject_key is host IP or username. profile JSON contains:
+    source_ips, countries, hour_counts, event_count.
+    """
+
+    __tablename__ = "ueba_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    subject_key: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    profile: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

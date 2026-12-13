@@ -57,3 +57,33 @@ Each task: its own branch, tests, short README update. Done means the acceptance
   alternative, rather than guessing it.
 - `wpscan`, OWASP ZAP and `hashcat` are not installed by `scripts/install-tools.sh` (heavy Ruby/
   Java/apt installs); their workers are fixture-tested only until that's done.
+
+## Stage 15: UEBA
+- [ ] 47. UEBA behavioral baselines: per-account/host profile of login times, source IPs, countries. Alerts UEBA-01 (new host), UEBA-02 (new country), UEBA-03 (unusual time). Profiles built from alert history; evaluated on each new alert ingest.
+
+## Stage 16: alert exceptions
+- [ ] 48. Alert exceptions: rule+field+value (CIDR supported) with reason and expiry date. Applied at ingest to suppress (not delete) matching alerts. Suppressed count tracked. Admin UI toggle.
+
+## Stage 17: CISA KEV + EPSS
+- [ ] 49. CISA KEV + EPSS enrichment: fetch KEV catalogue (CISA JSON feed) and EPSS scores (FIRST API). Enrich CVE findings with is_kev and epss_score. Alert VULN-02 for assets with KEV CVEs. TTL-cached.
+
+## Stage 18: Have I Been Pwned
+- [ ] 50. HIBP breach check: k-anonymity SHA-1 prefix lookup (no plaintext sent). POST /hibp/check accepts email list; scope-checked domains only. Alert LEAK-01 on match.
+
+## Stage 19: TOTP 2FA
+- [ ] 51. TOTP 2FA: per-user TOTP secret (pyotp), QR setup endpoint, verify endpoint. Admin can require 2FA for all users. Recovery codes (8 single-use, hashed). Session flag totp_verified.
+
+## Stage 20: YARA
+- [ ] 52. YARA rule engine: import YARA rule text, store in DB, scan alert descriptions/raw fields and uploaded file content. Alert YARA-01 on match. yara-python in worker container.
+
+## Stage 21: Prometheus metrics
+- [ ] 53. Prometheus metrics: GET /metrics (OpenMetrics). Gauges: alerts_total by severity/source, open_findings, risk_score_max, sigma_rules_enabled, response_actions_pending. No auth required on /metrics.
+
+## Stage 22: ICT supplier register
+- [ ] 54. ICT supplier register: CRUD for suppliers (name, criticality, personal_data, subcontractors, contract_expiry, exit_strategy, review_date). NIS2 art.21.2.d + DORA art.28.3 fields. CSV export. Review reminder alerts.
+
+## Stage 23: detection regression tests
+- [ ] 55. Detection regression tests: 16 ATT&CK scenario fixtures evaluated against enabled Sigma rules + native detections. Run on demand and after every Sigma import. Alert RT-01 on regression.
+
+## Stage 24: evidence chain
+- [ ] 56. Evidence chain: per-incident ZIP bundle (alerts JSON, timeline, notes). Manifest SHA-256 signed with an Ed25519 key generated at first use (private key env/file, public key in manifest). GET /incidents/{id}/evidence.
