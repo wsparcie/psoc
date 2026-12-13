@@ -54,6 +54,7 @@ from app.paste.api import router as paste_router
 from app.pihole.api import router as pihole_router
 from app.metrics import router as metrics_router, PrometheusMiddleware
 from app.proxmox.api import router as proxmox_router
+from app.response.api import router as response_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -204,6 +205,7 @@ def create_app(
     app.include_router(metrics_router)
     app.add_middleware(PrometheusMiddleware)
     app.include_router(proxmox_router)
+    app.include_router(response_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
