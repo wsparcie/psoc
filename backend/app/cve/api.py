@@ -55,6 +55,36 @@ def match(session: Session = Depends(get_session)) -> dict:
     return match_all(session)
 
 
+@router.post("/kev-check")
+def kev_check_endpoint(
+    payload: dict,
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    """Live KEV + EPSS enrichment for a list of CVE IDs.
+
+    Body: {"cve_ids": ["CVE-2024-1234", ...]}
+    Returns enrichment for each CVE with is_kev, kev_due_date, epss_score.
+    """
+    from app.cve.kev_enrich import kev_check
+    cve_ids: list[str] = payload.get("cve_ids", [])
+    if not cve_ids or not isinstance(cve_ids, list):
+        raise HTTPException(status_code=422, detail="cve_ids list required")
+    if len(cve_ids) > 200:
+        raise HTTPException(status_code=422, detail="max 200 CVE IDs per request")
+    enrichments = kev_check([c.upper() for c in cve_ids])
+    return [
+        {
+            "cve_id": e.cve_id,
+            "is_kev": e.is_kev,
+            "kev_due_date": e.kev_due_date,
+            "kev_vendor": e.kev_vendor,
+            "kev_product": e.kev_product,
+            "epss_score": e.epss_score,
+        }
+        for e in enrichments
+    ]
+
+
 @router.get("/{cve_id}")
 def get_cve(cve_id: str, session: Session = Depends(get_session)) -> dict:
     row = session.execute(
