@@ -63,6 +63,7 @@ from app.totp.api import router as totp_router
 from app.ueba.api import router as ueba_router
 from app.ups.api import router as ups_router
 from app.uptime.api import router as uptime_router
+from app.wan.api import router as wan_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import (
@@ -253,6 +254,7 @@ def create_app(
     app.include_router(ueba_router)
     app.include_router(ups_router)
     app.include_router(uptime_router)
+    app.include_router(wan_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
