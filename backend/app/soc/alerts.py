@@ -111,6 +111,7 @@ def ingest(
 
 def ingest(session: Session, records: list[dict]) -> int:
     from app.soc.exceptions import apply_exceptions
+    from app.soar.engine import evaluate_playbooks
     count = 0
     for record in records:
         vlan_id = record.pop("vlan_id", None)
@@ -121,6 +122,7 @@ def ingest(session: Session, records: list[dict]) -> int:
         correlate_alert(session, alert)
         if enrich and _created:
             enrich_alert_from_env(session, alert)
+        evaluate_playbooks(session, alert)
         count += 1
     session.commit()
     return count

@@ -915,3 +915,42 @@ class SigmaRule(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+class Playbook(Base):
+    """SOAR playbook: conditions + ordered action list."""
+
+    __tablename__ = "playbooks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), unique=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    priority: Mapped[int] = mapped_column(Integer, default=100)
+    stop_on_match: Mapped[bool] = mapped_column(Boolean, default=True)
+    conditions: Mapped[list] = mapped_column(JSON, default=list)
+    actions: Mapped[list] = mapped_column(JSON, default=list)
+    run_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_triggered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    runs: Mapped[list["PlaybookRun"]] = relationship(
+        back_populates="playbook", cascade="all, delete-orphan"
+    )
+
+
+class PlaybookRun(Base):
+    """Record of one playbook execution against a specific alert."""
+
+    __tablename__ = "playbook_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    playbook_id: Mapped[int] = mapped_column(
+        ForeignKey("playbooks.id", ondelete="CASCADE"), index=True
+    )
+    alert_id: Mapped[int | None] = mapped_column(
+        ForeignKey("alerts.id", ondelete="SET NULL"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), default="success")  # success|partial|error
+    action_log: Mapped[list] = mapped_column(JSON, default=list)
+    triggered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    playbook: Mapped["Playbook"] = relationship(back_populates="runs")
