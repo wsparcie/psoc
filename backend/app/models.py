@@ -521,3 +521,28 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PasteTerm(Base):
+    """A term (domain/email/keyword) to monitor on paste sites."""
+
+    __tablename__ = "paste_terms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    term: Mapped[str] = mapped_column(String(256), unique=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PasteHit(Base):
+    """A paste site hit for a monitored term (snippet only, not full content)."""
+
+    __tablename__ = "paste_hits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    term: Mapped[str] = mapped_column(String(256), index=True)
+    source: Mapped[str] = mapped_column(String(64))
+    url: Mapped[str] = mapped_column(String(1024))
+    snippet: Mapped[str] = mapped_column(String(256))  # max 200 chars
+    found_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
