@@ -521,3 +521,21 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProxmoxSnapshot(Base):
+    """A point-in-time snapshot of a Proxmox VM/CT state."""
+
+    __tablename__ = "proxmox_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    vmid: Mapped[int] = mapped_column(Integer, index=True)
+    name: Mapped[str] = mapped_column(String(256))
+    node: Mapped[str] = mapped_column(String(64))
+    vm_type: Mapped[str] = mapped_column(String(8))
+    status: Mapped[str] = mapped_column(String(32))
+    cpu: Mapped[float | None] = mapped_column(Float)
+    mem_mb: Mapped[float | None] = mapped_column(Float)
+    maxmem_mb: Mapped[float | None] = mapped_column(Float)
+    uptime_s: Mapped[int | None] = mapped_column(Integer)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
