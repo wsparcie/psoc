@@ -521,3 +521,18 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DockerSnapshot(Base):
+    """A point-in-time snapshot of a Docker container's state."""
+
+    __tablename__ = "docker_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    container_id: Mapped[str] = mapped_column(String(12), index=True)
+    name: Mapped[str] = mapped_column(String(256))
+    image: Mapped[str] = mapped_column(String(512))
+    state: Mapped[str] = mapped_column(String(32))
+    health: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(256))
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
