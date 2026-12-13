@@ -36,6 +36,7 @@ from app.reports.api import router as reports_router
 from app.yara.api import router as yara_router
 from app.soc.exceptions_api import router as exceptions_router
 from app.backup.api import router as backup_router
+from app.certmon.api import router as certmon_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -167,6 +168,7 @@ def create_app(
     app.include_router(yara_router)
     app.include_router(exceptions_router)
     app.include_router(backup_router)
+    app.include_router(certmon_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
