@@ -48,6 +48,7 @@ from app.hibp.api import router as hibp_router
 from app.suppliers.api import router as suppliers_router
 from app.misp.api import router as misp_router
 from app.netflow.api import router as netflow_router
+from app.notify.api import router as notify_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -191,6 +192,7 @@ def create_app(
     app.include_router(suppliers_router)
     app.include_router(misp_router)
     app.include_router(netflow_router)
+    app.include_router(notify_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)

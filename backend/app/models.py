@@ -768,3 +768,15 @@ class NetflowRecord(Base):
     duration_ms: Mapped[int | None] = mapped_column(Integer)
     flags: Mapped[int | None] = mapped_column(Integer)
     tos: Mapped[int | None] = mapped_column(Integer)
+class NotificationChannel(Base):
+    """A configured notification destination (Slack/Teams/email/PagerDuty)."""
+
+    __tablename__ = "notification_channels"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), unique=True)
+    channel: Mapped[str] = mapped_column(String(32))  # slack | teams | email | pagerduty
+    config: Mapped[dict] = mapped_column(JSON, default=dict)  # URLs/keys — never logged
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    min_severity: Mapped[str] = mapped_column(String(16), default="high")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
