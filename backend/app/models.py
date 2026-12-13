@@ -521,3 +521,18 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WanSnapshot(Base):
+    """A WAN connectivity and speed measurement."""
+
+    __tablename__ = "wan_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ping_up: Mapped[bool] = mapped_column(Boolean)
+    avg_latency_ms: Mapped[float | None] = mapped_column(Float)
+    http_up: Mapped[bool] = mapped_column(Boolean)
+    http_latency_ms: Mapped[float | None] = mapped_column(Float)
+    download_mbps: Mapped[float | None] = mapped_column(Float)
+    upload_mbps: Mapped[float | None] = mapped_column(Float)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
