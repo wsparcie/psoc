@@ -14,7 +14,7 @@ from app.audit_api import router as audit_router
 from app.auth import build_router
 from app.config import Settings
 from app.cve.api import router as cve_router
-from app.findings_api import router as findings_router
+from app.findings_api import assets_router, router as findings_router
 from app.insights_api import router as insights_router
 from app.intel.api import router as intel_router
 from app.lab.api import router as lab_router
@@ -115,6 +115,7 @@ def create_app(
     app.include_router(build_router(settings, limiter))
     app.include_router(scope_router)
     app.include_router(findings_router)
+    app.include_router(assets_router)
     app.include_router(jobs_router)
     app.include_router(pipeline_router)
     app.include_router(cve_router)

@@ -13,7 +13,9 @@ type IconName =
   | "file"
   | "bolt"
   | "users"
-  | "audit";
+  | "audit"
+  | "threat"
+  | "map";
 
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, string> = {
@@ -28,6 +30,8 @@ function Icon({ name }: { name: IconName }) {
     bolt: "M13 2 4 14h6l-1 8 9-12h-6z",
     users: "M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 2.7-5 6-5s6 2 6 5M14 15c3 0 6 1.6 6 5",
     audit: "M7 3h10v18H7zM9 7h6M9 11h6M9 15h4",
+    threat: "M12 3l-1 5H6l4 3-1.5 5L12 13l3.5 3L14 11l4-3h-5zM12 21v-3",
+    map: "M3 7l6-4 6 4 6-4v14l-6 4-6-4-6 4zM9 3v14M15 7v14",
   };
   return (
     <svg
@@ -68,7 +72,11 @@ const NAV: Array<{
   },
   {
     section: "Defend",
-    items: [{ to: "/soc", label: "SOC", icon: "shield" }],
+    items: [
+      { to: "/soc",    label: "SOC",         icon: "shield" },
+      { to: "/threat", label: "Threat Intel", icon: "threat" },
+      { to: "/map",    label: "Network Map",  icon: "map" },
+    ],
   },
   {
     section: "Toolkit",

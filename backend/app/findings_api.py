@@ -279,3 +279,15 @@ def change_status(
     session.commit()
     session.refresh(finding)
     return _finding_dict(finding, include_history=True)
+
+
+assets_router = APIRouter(prefix="/assets", tags=["findings"])
+
+
+@assets_router.get("")
+def list_assets(
+    limit: int = Query(500, ge=1, le=1000),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    rows = session.execute(select(Asset).limit(limit)).scalars().all()
+    return [_asset_dict(asset) for asset in rows]
