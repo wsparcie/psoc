@@ -56,6 +56,7 @@ from app.metrics import router as metrics_router, PrometheusMiddleware
 from app.proxmox.api import router as proxmox_router
 from app.response.api import router as response_router
 from app.routeros.api import router as routeros_router
+from app.sigma.api import router as sigma_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -208,6 +209,7 @@ def create_app(
     app.include_router(proxmox_router)
     app.include_router(response_router)
     app.include_router(routeros_router)
+    app.include_router(sigma_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)

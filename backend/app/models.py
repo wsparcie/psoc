@@ -895,3 +895,23 @@ class RouterSnapshot(Base):
     version: Mapped[str] = mapped_column(String(64))
     board_name: Mapped[str] = mapped_column(String(128))
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+class SigmaRule(Base):
+    """An imported Sigma detection rule stored in native condition format."""
+
+    __tablename__ = "sigma_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sigma_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(String(16), default="low")
+    status: Mapped[str] = mapped_column(String(32), default="experimental")
+    log_category: Mapped[str | None] = mapped_column(String(64))
+    log_product: Mapped[str | None] = mapped_column(String(64))
+    log_service: Mapped[str | None] = mapped_column(String(64))
+    mitre_techniques: Mapped[list] = mapped_column(JSON, default=list)
+    native_condition: Mapped[dict] = mapped_column(JSON)
+    raw_sigma: Mapped[dict | None] = mapped_column(JSON)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
