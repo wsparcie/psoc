@@ -48,6 +48,12 @@ Each task: its own branch, tests, short README update. Done means the acceptance
 - [x] 31. Wi-Fi: import results from an external sensor for owned networks.
 - [x] 32. Binary analysis: Ghidra headless, capa, YARA in a container without network.
 
+## Stage 8: alert enrichment and automated investigation
+- [x] 33. RouterOS REST API client (`app/soc/routeros.py`): query `/ip/arp` and `/ip/dhcp-server/lease`; enrich alerts with `hostname`, `mac_address`, `mac_vendor` (local OUI table), `dhcp_last_seen`; add enrichment columns to `alerts` table (migration `e1f2a3b4c5d6`).
+- [x] 34. Loki flow correlation (`app/soc/loki.py`): query Zeek `conn` and `dns` logs for ±120 s around `event_time` for the alert `src_ip`; attach as `zeek_flows`/`zeek_dns` in `enrichment` JSON.
+- [x] 35. VPN/tunnel IP detection (`app/soc/enrichment.py`): if `src_ip` is not in any DHCP-served subnet, use Loki colocated-device search to find the device's real WiFi IP; set `device_ip`, `classification=vpn_tunnel_ip`; follow up with RouterOS lookup on the WiFi IP.
+- [x] 36. LLM alert investigation agent (`app/agents/investigation.py`): takes normalized alert + enrichment; calls the LLM with a structured prompt; produces investigation report (device, traffic_classification, evidence, recommended_action); `POST /alerts/{id}/investigate` endpoint.
+
 ## Operational notes
 - `naabu` defaults to a SYN scan, which needs `CAP_NET_RAW` (or root). Run the job worker container
   with that capability, or every naabu job will fail; do not widen worker privileges beyond
