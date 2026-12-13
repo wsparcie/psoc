@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.audit import write_audit
 from app.db import get_session
 from app.models import TlsEndpoint, TlsCheckResult
-from app.scope import policy_from_session
+from app.scope_store import policy_from_session
 from app.security import actor, client_ip
 from app.certmon.checker import check_cert
 

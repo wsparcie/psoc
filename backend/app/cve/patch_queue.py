@@ -23,7 +23,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Cve, AssetCve
+from app.models import Cve
+try:
+    from app.models import AssetCve
+except ImportError:
+    AssetCve = None  # type: ignore
 
 
 @dataclass

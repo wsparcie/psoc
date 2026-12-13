@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.audit import write_audit
 from app.db import get_session
 from app.models import BackupJob, BackupResult
-from app.scope import policy_from_session
+from app.scope_store import policy_from_session
 from app.security import actor, client_ip
 from app.backup.checker import check_file_probe, check_http_probe, check_restic_probe
 

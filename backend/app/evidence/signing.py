@@ -81,3 +81,12 @@ def sign_zip(zip_bytes: bytes, priv_pem: bytes) -> str:
     """Sign the SHA-256 digest of a ZIP archive. Returns hex-encoded signature."""
     digest = hashlib.sha256(zip_bytes).digest()
     return sign_bytes(digest, priv_pem)
+
+
+def _get_signing_key() -> bytes:
+    """Load the Ed25519 private key PEM from EVIDENCE_SIGNING_KEY env var."""
+    import os
+    key = os.environ.get("EVIDENCE_SIGNING_KEY", "")
+    if not key:
+        raise ValueError("EVIDENCE_SIGNING_KEY env var not set")
+    return key.encode() if isinstance(key, str) else key

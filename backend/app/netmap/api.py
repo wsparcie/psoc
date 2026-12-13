@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.audit import write_audit
 from app.db import get_session
 from app.models import KnownDevice, DeviceEvent
-from app.scope import policy_from_session
+from app.scope_store import policy_from_session
 from app.security import actor, client_ip
 from app.netmap.arp import read_arp_cache, arp_scan
 
