@@ -39,6 +39,7 @@ from app.soc.exceptions_api import router as exceptions_router
 from app.backup.api import router as backup_router
 from app.certmon.api import router as certmon_router
 from app.windows.api import router as windows_router
+from app.trivy.api import router as trivy_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -173,6 +174,7 @@ def create_app(
     app.include_router(certmon_router)
     app.include_router(windows_router)
     app.include_router(compliance_router)
+    app.include_router(trivy_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
