@@ -750,3 +750,21 @@ class ICTSupplier(Base):
     last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     next_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+class NetflowRecord(Base):
+    """A single normalised flow record (NetFlow v5/v9 or IPFIX)."""
+
+    __tablename__ = "netflow_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    src_ip: Mapped[str | None] = mapped_column(String(45), index=True)
+    dst_ip: Mapped[str | None] = mapped_column(String(45), index=True)
+    src_port: Mapped[int | None] = mapped_column(Integer)
+    dst_port: Mapped[int | None] = mapped_column(Integer)
+    protocol: Mapped[str | None] = mapped_column(String(16))
+    bytes: Mapped[int] = mapped_column(Integer, default=0)
+    packets: Mapped[int] = mapped_column(Integer, default=0)
+    start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    end_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    flags: Mapped[int | None] = mapped_column(Integer)
+    tos: Mapped[int | None] = mapped_column(Integer)
