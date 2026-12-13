@@ -521,3 +521,18 @@ class ReportRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="sent")
     error: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RouterSnapshot(Base):
+    """A point-in-time RouterOS resource snapshot."""
+
+    __tablename__ = "router_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cpu_load: Mapped[int] = mapped_column(Integer)
+    free_memory: Mapped[int] = mapped_column(Integer)
+    total_memory: Mapped[int] = mapped_column(Integer)
+    uptime: Mapped[str] = mapped_column(String(64))
+    version: Mapped[str] = mapped_column(String(64))
+    board_name: Mapped[str] = mapped_column(String(128))
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
