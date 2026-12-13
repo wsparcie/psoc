@@ -735,3 +735,18 @@ class DockerSnapshot(Base):
     health: Mapped[str] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(256))
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+class ICTSupplier(Base):
+    """ICT/third-party supplier for NIS2 supply-chain risk register."""
+
+    __tablename__ = "ict_suppliers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(256), unique=True, nullable=False)
+    category: Mapped[str | None] = mapped_column(String(64))  # e.g. cloud, saas, integrator
+    tier: Mapped[str] = mapped_column(String(16), default="medium")  # critical/high/medium/low
+    contract_ref: Mapped[str | None] = mapped_column(String(128))
+    contact_email: Mapped[str | None] = mapped_column(String(255))
+    notes: Mapped[str | None] = mapped_column(Text)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
