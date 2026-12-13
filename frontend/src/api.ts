@@ -433,4 +433,35 @@ export const api = {
   downloadMarkdown: () => download("/reports/findings.md", "findings.md"),
   downloadPdf: () => download("/reports/findings.pdf", "findings.pdf"),
   previewMarkdown: () => downloadText("/reports/findings.md"),
+
+  // stage 8: enrichment
+  investigateAlert: (id: number) =>
+    request<{ alert_id: number; investigation: Record<string, unknown> }>(
+      `/alerts/${id}/investigate`,
+      { method: "POST" },
+    ),
+
+  // stage 9: threat analysis
+  killchains: (params: { window_hours?: number; min_events?: number } = {}) =>
+    request<unknown[]>(`/killchain${query(params as Record<string, string | number | boolean | undefined>)}`),
+
+  lateral: (params: { window_minutes?: number; min_hosts?: number } = {}) =>
+    request<unknown[]>(`/lateral${query(params as Record<string, string | number | boolean | undefined>)}`),
+
+  hunt: () => request<Record<string, unknown>>("/hunt"),
+
+  canaries: () => request<unknown[]>("/canary"),
+  createCanary: (payload: { name: string; kind: string; description?: string; owner?: string }) =>
+    request<unknown>("/canary", { method: "POST", body: JSON.stringify(payload) }),
+  triggerCanary: (tokenId: string) =>
+    request<unknown>(`/canary/${tokenId}/trigger`, { method: "POST" }),
+
+  checkIocs: (values: string[]) =>
+    request<{ matches: Record<string, unknown[]>; checked: number }>(
+      "/ioc/check",
+      { method: "POST", body: JSON.stringify({ values }) },
+    ),
+
+  // asset list (for topology map)
+  assets: () => request<unknown[]>("/assets"),
 };

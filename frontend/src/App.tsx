@@ -16,6 +16,8 @@ import Recon from "./pages/Recon";
 import Reports from "./pages/Reports";
 import Scope from "./pages/Scope";
 import Soc from "./pages/Soc";
+import Threat from "./pages/Threat";
+import NetworkMap from "./pages/NetworkMap";
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -48,6 +50,8 @@ function AppRoutes() {
         <Route path="recon/jobs/:id" element={<JobDetail />} />
         <Route path="intel" element={<Intel />} />
         <Route path="soc" element={<Soc />} />
+        <Route path="threat" element={<Threat />} />
+        <Route path="map" element={<NetworkMap />} />
         <Route path="lab" element={<Lab />} />
         <Route path="reports" element={<Reports />} />
         <Route path="users" element={<Users />} />
