@@ -566,3 +566,29 @@ class AlertException(Base):
     suppressed_count: Mapped[int] = mapped_column(Integer, default=0)
     created_by: Mapped[str | None] = mapped_column(String(128))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+class BackupJob(Base):
+    """A configured backup staleness check job."""
+
+    __tablename__ = "backup_jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(256))
+    probe_type: Mapped[str] = mapped_column(String(16))
+    target: Mapped[str] = mapped_column(Text)
+    max_age_hours: Mapped[float] = mapped_column(Float, default=25.0)
+
+
+class BackupResult(Base):
+    """A single backup staleness check result."""
+
+    __tablename__ = "backup_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_id: Mapped[int] = mapped_column(Integer, index=True)
+    name: Mapped[str] = mapped_column(String(256))
+    probe_type: Mapped[str] = mapped_column(String(16))
+    last_backup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    age_hours: Mapped[float | None] = mapped_column(Float)
+    stale: Mapped[bool] = mapped_column(Boolean)
+    error: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
