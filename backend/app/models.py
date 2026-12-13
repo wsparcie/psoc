@@ -882,3 +882,16 @@ class ResponseAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reverted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+class RouterSnapshot(Base):
+    """A point-in-time RouterOS resource snapshot."""
+
+    __tablename__ = "router_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cpu_load: Mapped[int] = mapped_column(Integer)
+    free_memory: Mapped[int] = mapped_column(Integer)
+    total_memory: Mapped[int] = mapped_column(Integer)
+    uptime: Mapped[str] = mapped_column(String(64))
+    version: Mapped[str] = mapped_column(String(64))
+    board_name: Mapped[str] = mapped_column(String(128))
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
