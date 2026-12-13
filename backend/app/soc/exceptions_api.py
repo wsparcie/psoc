@@ -124,7 +124,7 @@ def patch_exception(
     return _exc_dict(e)
 
 
-@router.delete("/{exc_id}", status_code=204)
+@router.delete("/{exc_id}", status_code=204, response_model=None)
 def delete_exception(
     exc_id: int,
     request: Request,
