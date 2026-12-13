@@ -824,3 +824,14 @@ class PasteHit(Base):
     url: Mapped[str] = mapped_column(String(1024))
     snippet: Mapped[str] = mapped_column(String(256))  # max 200 chars
     found_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+class DnsStatsSnapshot(Base):
+    """A point-in-time Pi-hole/AdGuard DNS stats snapshot."""
+
+    __tablename__ = "dns_stats_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(16))
+    total_queries: Mapped[int] = mapped_column(Integer)
+    blocked_queries: Mapped[int] = mapped_column(Integer)
+    block_percent: Mapped[float] = mapped_column(Float)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

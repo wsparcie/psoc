@@ -51,6 +51,7 @@ from app.netflow.api import router as netflow_router
 from app.notify.api import router as notify_router
 from app.dns.api import router as dns_router
 from app.paste.api import router as paste_router
+from app.pihole.api import router as pihole_router
 from app.scope_api import router as scope_router
 from app.security import AuthMiddleware, LoginRateLimiter, SecurityHeadersMiddleware
 from app.soc.api import detection_router, risk_router, router as alerts_router
@@ -197,6 +198,7 @@ def create_app(
     app.include_router(notify_router)
     app.include_router(dns_router)
     app.include_router(paste_router)
+    app.include_router(pihole_router)
     app.include_router(report_schedules_router)
     app.include_router(report_runs_router)
     app.include_router(intel_router)
