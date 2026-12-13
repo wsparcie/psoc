@@ -780,3 +780,24 @@ class NotificationChannel(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     min_severity: Mapped[str] = mapped_column(String(16), default="high")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+class DNSRecord(Base):
+    """A domain being tracked for DNS changes."""
+
+    __tablename__ = "dns_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    domain: Mapped[str] = mapped_column(String(256), unique=True, index=True)
+    last_ips: Mapped[list] = mapped_column(JSON, default=list)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DNSChange(Base):
+    """A detected DNS change for a tracked domain."""
+
+    __tablename__ = "dns_changes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    domain: Mapped[str] = mapped_column(String(256), index=True)
+    added_ips: Mapped[list] = mapped_column(JSON, default=list)
+    removed_ips: Mapped[list] = mapped_column(JSON, default=list)
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
