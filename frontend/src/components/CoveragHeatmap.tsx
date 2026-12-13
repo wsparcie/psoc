@@ -78,7 +78,7 @@ export function CoverageHeatmap({ assets, risk }: Props) {
             const hasNetwork = asset.kind === "host" || asset.kind === "service";
             const hasCve = techs.size > 0;
             const alertCount = rr?.alerts ?? 0;
-            const findingCount = rr?.findings ?? 0;
+            const _findingCount = rr?.findings ?? 0;
             const riskScore = rr?.score ?? 0;
 
             return (

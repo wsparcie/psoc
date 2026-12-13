@@ -36,7 +36,7 @@ function KillChains() {
     () => api.killchains({ window_hours: windowHours }),
     [windowHours],
   );
-  const chains = data ?? [];
+  const chains = (data ?? []) as any[];
 
   const [expanded, setExpanded] = useState<number | null>(null);
 
