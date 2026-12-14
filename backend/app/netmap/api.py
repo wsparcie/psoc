@@ -125,12 +125,12 @@ def scan(payload: ScanPayload, request: Request,
                             notes="", first_seen=now, last_seen=now)
             session.add(d)
             ingest_alert(session, [{
-                "type": "NETMAP-01",
-                "severity": "medium",
                 "source": "netmap",
-                "message": f"New device detected: {mac} ({label}) at {entry.ip}",
-                "raw": {"mac": mac, "ip": entry.ip, "iface": entry.iface,
-                        "hostname": entry.hostname, "source": entry.source},
+                "external_id": f"NETMAP-01-{mac}",
+                "title": f"New device: {label} ({mac})",
+                "severity": "medium",
+                "description": f"New device detected at {entry.ip} via {entry.source}",
+                "host": entry.ip,
             }])
             new_count += 1
 
