@@ -44,8 +44,8 @@ def build_graph(session: Session) -> dict:
             "finding",
             finding.title,
             {
-                "severity": finding.severity.value,
-                "status": finding.status.value,
+                "severity": finding.severity.value if finding.severity else "info",
+                "status": finding.status.value if finding.status else "new",
                 "cve": finding.cve,
                 "kev": finding.kev,
             },
@@ -75,9 +75,9 @@ def build_graph(session: Session) -> dict:
         add_node(
             node_id,
             "alert",
-            alert.title or alert.external_id,
+            alert.title or alert.external_id or f"alert-{alert.id}",
             {
-                "severity": alert.severity.value,
+                "severity": alert.severity.value if alert.severity else "info",
                 "source": alert.source,
                 "mitre": alert.mitre or [],
                 "classification": getattr(alert, "classification", None),
@@ -105,7 +105,7 @@ def build_graph(session: Session) -> dict:
             add_node(dev_id, "device", hostname, {"ip": device_ip})
             add_edge(node_id, dev_id, "attributed_to")
 
-    node_list = sorted(nodes.values(), key=lambda item: (item["type"], item["label"]))
+    node_list = sorted(nodes.values(), key=lambda item: (item["type"], item["label"] or ""))
     counts = Counter(node["type"] for node in node_list)
     return {
         "nodes": node_list,
