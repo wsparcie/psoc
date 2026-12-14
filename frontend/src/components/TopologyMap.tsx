@@ -25,6 +25,8 @@ const VLANS = [
   { id: 20,  label: "VLAN 20 — Servers",        y: 180, color: "#22c55e" },
   { id: 30,  label: "VLAN 30 — IoT",            y: 320, color: "#f59e0b" },
   { id: 40,  label: "VLAN 40 — Guest",          y: 420, color: "#a855f7" },
+  { id: 50,  label: "VLAN 50 — CCTV",           y: 520, color: "#ec4899" },
+  { id: 60,  label: "VLAN 60 — Monitoring",     y: 620, color: "#14b8a6" },
 ];
 
 const VLAN_H = 110;
@@ -36,6 +38,8 @@ function guessVlan(value: string): number | null {
   if (value.startsWith("10.0.20.")) return 20;
   if (value.startsWith("10.0.30.")) return 30;
   if (value.startsWith("10.0.40.")) return 40;
+  if (value.startsWith("10.0.50.")) return 50;
+  if (value.startsWith("10.0.60.")) return 60;
   return null;
 }
 
@@ -47,7 +51,7 @@ export function TopologyMap({ assets, alerts = [], width = 900 }: TopoProps) {
   }
 
   // Group assets by VLAN
-  const byVlan: Record<number, Asset[]> = { 10: [], 20: [], 30: [], 40: [] };
+  const byVlan: Record<number, Asset[]> = { 10: [], 20: [], 30: [], 40: [], 50: [], 60: [] };
   const unrouted: Asset[] = [];
   for (const asset of assets) {
     const vlan = guessVlan(asset.value);
