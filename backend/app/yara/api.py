@@ -32,8 +32,8 @@ def _rule_dict(r: YaraRule) -> dict:
         "enabled": r.enabled,
         "description": r.description,
         "tags": r.tags,
-        "created_by": r.created_by,
-        "created_at": r.created_at.isoformat() if r.created_at else None,
+        "created_by": getattr(r, "created_by", None),
+        "created_at": r.created_at.isoformat() if getattr(r, "created_at", None) else None,
     }
 
 
