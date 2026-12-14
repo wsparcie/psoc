@@ -108,8 +108,6 @@ def ingest(
     enrich: bool = True,
 ) -> int:
     from app.soc.enrichment import enrich_alert_from_env
-
-def ingest(session: Session, records: list[dict]) -> int:
     from app.soc.exceptions import apply_exceptions
     from app.soar.engine import evaluate_playbooks
     from app.ueba.engine import evaluate_and_ingest
