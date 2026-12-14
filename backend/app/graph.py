@@ -58,9 +58,12 @@ def build_graph(session: Session) -> dict:
             add_node(cve_id, "cve", finding.cve, {"cve": finding.cve})
             add_edge(node_id, cve_id, "references")
 
-    cve_ids = {
-        row.cve_id: row for row in session.execute(select(Cve)).scalars()
-    }
+    referenced_cves = {n["label"] for n in nodes.values() if n["type"] == "cve"}
+    if referenced_cves:
+        cve_rows = session.execute(select(Cve).where(Cve.cve_id.in_(referenced_cves))).scalars()
+        cve_ids = {row.cve_id: row for row in cve_rows}
+    else:
+        cve_ids = {}
     for node in nodes.values():
         if node["type"] == "cve" and node["label"] in cve_ids:
             row = cve_ids[node["label"]]
