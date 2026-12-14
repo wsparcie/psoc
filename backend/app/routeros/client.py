@@ -51,9 +51,10 @@ def _get_client():
     password = os.environ.get("ROUTEROS_PASSWORD", "")
     if not host:
         raise RuntimeError("ROUTEROS_HOST not configured")
+    scheme = os.environ.get("ROUTEROS_SCHEME", "https")
     verify = os.environ.get("ROUTEROS_VERIFY_TLS", "false").lower() == "true"
     return httpx.Client(
-        base_url=f"https://{host}/rest",
+        base_url=f"{scheme}://{host}/rest",
         auth=(user, password),
         verify=verify,
         timeout=10,
