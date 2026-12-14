@@ -124,14 +124,14 @@ def scan(payload: ScanPayload, request: Request,
             d = KnownDevice(mac=mac, last_ip=entry.ip, label=entry.hostname,
                             notes="", first_seen=now, last_seen=now)
             session.add(d)
-            ingest_alert(session, {
+            ingest_alert(session, [{
                 "type": "NETMAP-01",
                 "severity": "medium",
                 "source": "netmap",
                 "message": f"New device detected: {mac} ({label}) at {entry.ip}",
                 "raw": {"mac": mac, "ip": entry.ip, "iface": entry.iface,
                         "hostname": entry.hostname, "source": entry.source},
-            })
+            }])
             new_count += 1
 
         # Upsert Asset so the network map topology shows real hosts
