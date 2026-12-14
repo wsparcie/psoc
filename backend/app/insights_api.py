@@ -27,7 +27,10 @@ def _finding(session: Session, finding_id: int) -> Finding:
 
 @router.get("/graph")
 def graph(session: Session = Depends(get_session)) -> dict:
-    return build_graph(session)
+    try:
+        return build_graph(session)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @router.get("/findings/{finding_id}/poc")

@@ -33,8 +33,9 @@ def build_graph(session: Session) -> dict:
         add_node(
             node_id,
             "asset",
-            asset.value,
-            {"kind": asset.kind.value, "technologies": asset.technologies or []},
+            asset.value or f"asset-{asset.id}",
+            {"kind": asset.kind.value if asset.kind else "unknown",
+             "technologies": asset.technologies or []},
         )
 
     for finding in session.execute(select(Finding)).scalars():
