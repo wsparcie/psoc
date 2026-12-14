@@ -19,10 +19,10 @@ from sqlalchemy.orm import Session
 
 from app.audit import write_audit
 from app.db import get_session
-from app.models import KnownDevice, DeviceEvent
+from app.models import Asset, AssetKind, KnownDevice, DeviceEvent
 from app.scope_store import policy_from_session
 from app.security import actor, client_ip
-from app.netmap.arp import read_arp_cache, arp_scan
+from app.netmap.arp import read_arp_cache, arp_scan, routeros_devices
 
 router = APIRouter(prefix="/netmap", tags=["netmap"])
 
@@ -88,7 +88,13 @@ def delete_device(dev_id: int, request: Request,
 def scan(payload: ScanPayload, request: Request,
          session: Session = Depends(get_session)) -> dict:
     from app.soc.alerts import ingest as ingest_alert
-    if payload.subnet:
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+    # Prefer RouterOS (sees all VLANs); fall back to local ARP/arp-scan
+    ro_entries = routeros_devices()
+    if ro_entries:
+        entries = ro_entries
+    elif payload.subnet:
         scope = policy_from_session(session)
         scope.check(payload.subnet.split("/")[0])
         entries = arp_scan(payload.subnet, iface=payload.iface)
@@ -97,33 +103,53 @@ def scan(payload: ScanPayload, request: Request,
 
     known = {d.mac: d for d in
              session.execute(select(KnownDevice)).scalars().all()}
+    existing_assets = {a.value: a for a in
+                       session.execute(select(Asset).where(Asset.kind == AssetKind.host)).scalars().all()}
     now = datetime.now(timezone.utc)
     new_count = 0
 
     for entry in entries:
         mac = entry.mac.lower()
+        label = entry.hostname or entry.ip
         event = DeviceEvent(mac=mac, ip=entry.ip, iface=entry.iface, seen_at=now)
         session.add(event)
+
+        # Upsert KnownDevice
         if mac in known:
             known[mac].last_ip = entry.ip
             known[mac].last_seen = now
+            if entry.hostname and not known[mac].label:
+                known[mac].label = entry.hostname
         else:
-            d = KnownDevice(mac=mac, last_ip=entry.ip, label="", notes="",
-                            first_seen=now, last_seen=now)
+            d = KnownDevice(mac=mac, last_ip=entry.ip, label=entry.hostname,
+                            notes="", first_seen=now, last_seen=now)
             session.add(d)
             ingest_alert(session, {
                 "type": "NETMAP-01",
                 "severity": "medium",
                 "source": "netmap",
-                "message": f"New device detected: {mac} at {entry.ip} on {entry.iface}",
-                "raw": {"mac": mac, "ip": entry.ip, "iface": entry.iface},
+                "message": f"New device detected: {mac} ({label}) at {entry.ip}",
+                "raw": {"mac": mac, "ip": entry.ip, "iface": entry.iface,
+                        "hostname": entry.hostname, "source": entry.source},
             })
             new_count += 1
 
+        # Upsert Asset so the network map topology shows real hosts
+        if entry.ip not in existing_assets:
+            asset = Asset(kind=AssetKind.host, value=entry.ip,
+                          technologies=[], first_seen=now, last_seen=now)
+            session.add(asset)
+            existing_assets[entry.ip] = asset
+        else:
+            existing_assets[entry.ip].last_seen = now
+
     session.commit()
     write_audit(session, "netmap.scan", actor(request),
-                detail={"found": len(entries), "new": new_count}, ip=client_ip(request))
-    return {"devices_found": len(entries), "new_devices": new_count}
+                detail={"found": len(entries), "new": new_count,
+                        "source": "routeros" if ro_entries else "arp"},
+                ip=client_ip(request))
+    return {"devices_found": len(entries), "new_devices": new_count,
+            "source": "routeros" if ro_entries else "arp"}
 
 
 @router.get("/events")
