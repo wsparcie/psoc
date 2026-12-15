@@ -154,9 +154,7 @@ export default function Layout() {
             </div>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <span className="live-dot" /> authorised targets only
-        </div>
+
       </aside>
 
       <div className="content">
