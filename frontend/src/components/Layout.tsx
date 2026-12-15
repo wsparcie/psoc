@@ -158,7 +158,6 @@ export default function Layout() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          <span className="live-dot" />
           <span>{user ?? "—"}</span>
         </div>
       </aside>

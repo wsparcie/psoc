@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Share+Tech+Mono&family=Shippori+Mincho:wght@800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;500;600&family=Share+Tech+Mono&family=Shippori+Mincho:wght@800&display=swap");
 
 :root {
   color-scheme: dark;
@@ -38,8 +38,8 @@
 
   --shadow: 0 4px 32px rgba(0,0,0,.8);
 
-  font-family: "Share Tech Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: 14px;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-size: 15px;
   line-height: 1.6;
 }
 
@@ -70,7 +70,7 @@ h1, h2, h3 {
 
 .shell {
   display: grid;
-  grid-template-columns: 240px minmax(0,1fr);
+  grid-template-columns: 248px minmax(0,1fr);
   min-height: 100vh;
 }
 
@@ -153,12 +153,12 @@ h1, h2, h3 {
 .nav-link {
   display: flex;
   align-items: center;
-  gap: .6rem;
-  padding: .48rem .9rem;
+  gap: .65rem;
+  padding: .56rem 1rem;
   color: var(--muted);
   border-left: 2px solid transparent;
-  font-size: .84rem;
-  letter-spacing: .02em;
+  font-size: .88rem;
+  letter-spacing: .01em;
   transition: color .1s, background .1s, border-color .1s;
 }
 
@@ -253,9 +253,9 @@ h1, h2, h3 {
 
 .page {
   width: 100%;
-  max-width: 1400px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 1.4rem 1.6rem 3rem;
+  padding: 1.6rem 2rem 3rem;
 }
 
 .boot { display: grid; place-items: center; min-height: 100vh; color: var(--muted); }
@@ -302,7 +302,7 @@ h1, h2, h3 {
 .panel {
   background: var(--panel);
   border: 1px solid var(--border-mid);
-  padding: 1rem 1.1rem;
+  padding: 1.1rem 1.3rem;
 }
 
 .panel-head {
@@ -336,8 +336,8 @@ h1, h2, h3 {
 .stat {
   display: flex;
   flex-direction: column;
-  gap: .12rem;
-  padding: .9rem 1rem;
+  gap: .18rem;
+  padding: 1rem 1.1rem;
   background: var(--panel);
   border: 1px solid var(--border-mid);
   position: relative;
@@ -367,11 +367,11 @@ h1, h2, h3 {
 }
 
 .stat-value {
-  font-size: 2.1rem;
+  font-size: 2.4rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   font-family: "Share Tech Mono", monospace;
-  line-height: 1.1;
+  line-height: 1.05;
   color: var(--text);
 }
 
@@ -421,11 +421,11 @@ h1, h2, h3 {
 
 .table th {
   text-align: left;
-  font-size: .68rem;
+  font-size: .7rem;
   letter-spacing: .14em;
   text-transform: uppercase;
   color: var(--muted);
-  padding: .5rem .7rem;
+  padding: .6rem .85rem;
   border-bottom: 1px solid var(--border-strong);
   white-space: nowrap;
   font-family: "Barlow Condensed", monospace;
@@ -434,10 +434,10 @@ h1, h2, h3 {
 }
 
 .table td {
-  padding: .55rem .7rem;
+  padding: .7rem .85rem;
   border-bottom: 1px solid var(--border);
-  vertical-align: top;
-  font-size: .88rem;
+  vertical-align: middle;
+  font-size: .93rem;
 }
 
 .table tbody tr:hover { background: rgba(255,140,20,.04); }
@@ -484,12 +484,12 @@ h1, h2, h3 {
 
 input, select, textarea {
   width: 100%;
-  padding: .5rem .7rem;
+  padding: .55rem .8rem;
   border: 1px solid var(--border-mid);
   background: var(--panel-2);
   color: var(--text);
   font: inherit;
-  font-size: .88rem;
+  font-size: .95rem;
   outline: none;
 }
 
@@ -508,12 +508,12 @@ button {
   align-items: center;
   justify-content: center;
   gap: .35rem;
-  padding: .48rem .9rem;
+  padding: .52rem 1rem;
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text);
   font-family: "Barlow Condensed", monospace;
-  font-size: .84rem;
+  font-size: .88rem;
   font-weight: 700;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -579,7 +579,7 @@ button.block  { width: 100%; }
 
 /* ── Notices ────────────────────────────────────────────── */
 
-.notice { padding: .6rem .8rem; border: 1px solid var(--border-strong); background: var(--panel); font-size: .86rem; }
+.notice { padding: .7rem .9rem; border: 1px solid var(--border-strong); background: var(--panel); font-size: .9rem; }
 .notice + .notice, .notice + .table-wrap, .notice + .stack { margin-top: .6rem; }
 
 .notice-error   { border-color: rgba(255,50,30,.5);  background: rgba(255,50,30,.08);  color: #ff9e94; border-left: 3px solid var(--danger); }
@@ -587,7 +587,7 @@ button.block  { width: 100%; }
 .notice-warn    { border-color: rgba(250,204,21,.4); background: rgba(250,204,21,.07); color: #fef08a; border-left: 3px solid var(--warn); }
 .notice-info    { border-color: rgba(255,140,20,.3); border-left: 3px solid var(--accent); }
 
-.empty { padding: 1.6rem .5rem; text-align: center; color: var(--dim); font-size: .86rem; font-family: "Share Tech Mono", monospace; }
+.empty { padding: 2rem .5rem; text-align: center; color: var(--dim); font-size: .9rem; font-family: "Share Tech Mono", monospace; }
 
 /* ── Spinner ────────────────────────────────────────────── */
 
@@ -637,7 +637,7 @@ button.block  { width: 100%; }
 .block { padding: .2rem 0; }
 .block + .block { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--border); }
 .block-label { display: block; font-size: .64rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin-bottom: .22rem; font-family: "Barlow Condensed", monospace; font-weight: 700; }
-.block-text  { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
+.block-text  { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.65; }
 
 .meta { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: .38rem .9rem; margin: 0; }
 .meta dt { color: var(--muted); font-size: .78rem; font-family: "Barlow Condensed", monospace; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
@@ -657,7 +657,7 @@ button.block  { width: 100%; }
 .feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .feed li { display: flex; flex-direction: column; gap: .28rem; padding: .55rem 0; border-bottom: 1px solid var(--border); }
 .feed li:last-child { border-bottom: none; }
-.feed-title { color: var(--text); font-weight: 500; font-size: .9rem; }
+.feed-title { color: var(--text); font-weight: 500; font-size: .95rem; }
 .feed-title:hover { color: var(--accent); text-decoration: none; }
 .feed-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
 
