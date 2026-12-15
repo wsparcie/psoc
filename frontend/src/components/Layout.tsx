@@ -130,9 +130,12 @@ export default function Layout() {
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">S</span>
-          <span className="brand-text">
-            soc<span className="brand-accent">//</span>center
-          </span>
+          <div>
+            <span className="brand-text">
+              soc<span className="brand-accent">//</span>center
+            </span>
+            <span className="brand-jp">セキュリティ運用センター</span>
+          </div>
         </div>
         <nav className="nav">
           {groups.map((group) => (
@@ -154,7 +157,10 @@ export default function Layout() {
             </div>
           ))}
         </nav>
-
+        <div className="sidebar-foot">
+          <span className="live-dot" />
+          <span>{user ?? "—"}</span>
+        </div>
       </aside>
 
       <div className="content">
